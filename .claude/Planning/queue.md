@@ -744,6 +744,7 @@ start bracket the true lock. Every line is in `debug.log`.
 | 56 | With the queue in `debug`, cast one spell a few times without zoning, then cast it at a mob that dies before it lands (or step out of sight as it ends), and press a bar slot while it casts. Also cast it once with GearSwap's precast off | `no finish yet for the last start, lock 2.70s, going by the <n>s seen`, `<n>` the longest of that spell's `start spell` to `finish spell` since the last zone, the line coming `<n>` + 0.8s after the start and the held press going 2.7s after it. For every cast that does finish, no `no finish yet` ahead of its `finish spell` - bar the one with precast off, where the line may come first and the `finish spell` after it, the next wait then going by that longer time | The cast time seen (2026-11-26). That a lost finish costs the cast's real length and not the resource's, that the shorter wait never runs out ahead of a finish that comes with the gear unchanged, and that a slower cast teaches its own time. Seen on `12debed` (2026-11-26): one finish lost, an Erratic Flutter listed at 2s and seen at 0.89s, counted finished 1.70s after its start (`going by the 0.89s seen`), and of about 200 other spell starts none was counted ahead of a finish that came. Not seen: a slower cast teaching its time |
 | 57 | With the queue in `debug` and GearSwap's automatic casts on, mash a weaponskill slot through one of GearSwap's own casts that gets interrupted (a hit while it casts, or a step to break it) | After `interrupted spell, lock 2.70s`: `hold <name>` for every press, no `not held: <name>, standing aside` in that lock, and `release <name>` at `lock over`, its `out weaponskill` 2.70s or more after the interrupt and its `start` following | Standing aside never in an interrupt's lock (2026-11-27). That a press there waits for the lock's end and is accepted there, where four let go 1.70 to 1.85s into one were refused twice and once never answered. Unverified. Not shown on the run of 2026-11-27 headed `2870a19`: two presses were let go standing aside in an interrupt's lock (19:03:00 and 19:16:23), which a replay of each against `2870a19` holds, so the client most likely ran the build before; Kevin cannot say whether it was reloaded |
 | 58 | Copy a build, `//lua r xivhud` with the queue in `debug`, and do anything that writes a line; then start a fresh `debug.log` with the SHA line in it, without reloading, and do it again | `queue <clock>: loaded XIVHud <version> at <date> <time>, queue.lua <n> bytes` ahead of the first line, and again ahead of the first in the fresh file and nowhere else, the time the reload's and `<n>` equal to `git cat-file -s <commit>:src/lib/actionbar/queue.lua` for the commit copied | The build line (2026-11-28, per file). That a text-mode read gives git's size on Windows, and that the size at the end of a text-mode file reads true - if it does not, a build line comes ahead of every line. Unverified |
+| 59 | With the queue in `debug`: (a) tap Sudden Lunge, or any spell whose recast is up within two seconds of its lock, five or six times and stop; (b) with Sekkanoki up and 2000 TP or more, tap a weaponskill twice, then press another weaponskill; (c) keep a mash of Thundaga up through three casts; (d) tap a spell on through a cast that gets interrupted; (e) on a job with Berserk, Warcry or Aggressor ready and AutoWSBuff on, with TP for two weaponskills, mash one through GearSwap's buff | (a) One `out spell`: `hold <name>` for each tap in the cast, `dropped <name>: a repeat of what went` at its `finish spell`, then `swallowed <name>, a repeat (lock <n>s)` and `(recast <n>s)` lines and no `release <name>`. (b) The same for the weaponskill, no second `out weaponskill` of it, and the other weaponskill going at `lock over` with its TP. (c) Each cast after the first going on the first tap after `lock over`, within about 0.2s of it. (d) `release <name>` at the interrupt's `lock over`. (e) `out ability`, then `out weaponskill` about 1.1s on and one `start weaponskill`; `swallowed <name>, already going` for the taps after that `out weaponskill`, any tap held in the buff's lock `dropped ... a repeat of what went` at the finish, and no second `out weaponskill` of it | A mash sends its action once (2026-12-01). That a tap made after the action started queues no second use, that a mash kept up still chains, and that an interrupted cast still goes again. Unverified |
 
 ## The finish backstop, bounded (Kevin, 2026-11-06)
 
@@ -2668,3 +2669,218 @@ binder's row say), and a way to flag several bindings at once.
 
 In-client row 54. The toggle's width (`BASE_TIER_WIDTH`, 190 at a 1080-line UI) is an
 estimate of how wide `auto tier [ off ]` draws.
+
+## A mash sends its action once (Kevin, 2026-12-01)
+
+Kevin: "I'm noticing actions that are re-usable in a 2 second window get double casted
+when I'm spamming. Sudden Lunge is the the biggest culprit, but I also just started
+playing DRK and it happens when using a JA that makes it so you can use two WS back to
+back. It ends up firing the first WS twice if I'm not extremely vigilant." The log is
+2026-11-28 17:29 to 2026-12-01 01:31, 37,638 lines, every load headed with `77a73d9`'s
+`queue.lua` (68,432 bytes).
+
+Both are in it, and both are the one rule: a second press was swallowed only while the
+first was unanswered. Once the action had started, another press of it was a press like
+any other - held, and released when the lock cleared or when a recast up to two seconds
+past it did.
+
+- **Sudden Lunge** (2026-11-30 20:28:43). Sent; started 0.52s on and finished at 1.30s
+  ("No effect" in the chat log). 24 taps in all before it went again: the five after the
+  start and the fourteen in the lock each replaced the one held, the lock ended at 4.00s,
+  `Sudden Lunge waits 0.35s on its recast`, and it was released at 4.36s and cast (250).
+  The taps ran on to 6.65s, 35 of them, and a third was held when an Expiacion replaced
+  it. The chat logs of 2026-11-27 alone have ten more pairs 4 to 5s apart, on days with
+  no debug log left.
+- **Entropy under Sekkanoki** (2026-11-29 23:46:26). Sent; started at 0.75s; ONE more
+  tap 0.06s after that start, 0.81s after the first; finished; released 2.40s after the
+  finish and used again. Cross Reaper, pressed 0.69s after that second one finished, was
+  `swallowed Cross Reaper, no TP`.
+
+**What a mash is for cuts both ways**, which is why it is not simply "one mash, one
+use". The same log has Thundaga chained 31 times off an unbroken mash (2026-11-28,
+released at each lock's end), and Savage Blade and Black Halo are mashed until their TP
+is back. The taps of a mash come 0.1 to 0.3s apart (13,364 of the gaps between two taps
+of one action). Counted after an action the game took, by where the mash ended against
+the end of that action's lock:
+
+| | ended over 0.5s before it | ended in its last 0.5s | carried past it |
+| --- | --- | --- | --- |
+| weaponskill (553) | 359 | 47 | 147 |
+| spell (107) | 67 | 3 | 37 |
+
+Of the 67 times a held press of the action just finished was released, 35 were Thundaga
+and 20 were a cursor's spell on another target (Shell V 9, Haste II 6, Dia III 5).
+
+Decided, each Kevin's:
+
+- **"Never queue it"**: while the action the bar just sent is still casting, locked or
+  coming off its recast, another press of it at the same target queues nothing, and a
+  press made once it is ready sends it. Over holding a repeat made in the last 0.5s
+  before ready, FFXIV's own window, which keeps a chain's timing and a late tap but
+  would still have fired twice for the 47 weaponskill mashes that ended inside it; and
+  over a flag on the binding, as `tier=auto` is, which every DRK weaponskill would have
+  needed.
+- **"Leave it"**: a mash still going when the action is ready sends it again. That
+  Sudden Lunge was ready 4.4s after its first tap and the taps ran to 6.6s, so it would
+  still have been cast twice. A per-slot flag for a slot that must fire once however
+  long it is mashed was the offer, and is not built.
+
+Built, in `queue.lua`:
+
+- `last` is the bar's press that last reached the game - sent on its way (`leaving`),
+  released from a hold, or let through on a recast nearly up (0.7s or less from ready,
+  which the game takes and which begins no wait) - with the id it was pinned to, its
+  `state` (below, round 3) and how long its packet's answer is due for once that packet
+  has left (`left_until`). `flown` is that press once a start or a finish answers it: a
+  packet is the press's only where it is of its kind and, where the resources name the
+  id, of its name (`of_last`), so GearSwap's buff in a weaponskill's place and its lower
+  tier for a spell are not the press. One whose packet's answer is due is taken when it
+  comes; any other has two seconds from the press (`OWN_SECONDS`).
+- `repeats(record, target)`: the same type, action, target word and pinned id as
+  `flown`. While it casts the press is HELD and marked (`again`), since nothing says a
+  cast will finish and one cut short is to go again as it always has; the finish drops
+  it (`dropped <name>: a repeat of what went`), and an interrupt, or a weaponskill that
+  started and could not land, leaves it to go as any held press. In its own lock, and for `RECAST_GRACE` after
+  the lock while its recast runs, the press is swallowed: `swallowed <name>, a repeat
+  (lock <n>s)` or `(recast <n>s)`. After that it is a press like any other.
+- A counted finish (`no finish yet for the last start`) lands it as a real one does,
+  and the real one coming late moves its lock. A finish of another KIND is not the open
+  start's - an ability has no start of its own to tell it from one - which a spec pins.
+- Asked after `what_stops`, so a weaponskill under its TP still reads `no TP`, and
+  before the recast test, so a repeat is never sent to be refused. A cursor's pick is
+  asked at OK, after the tier walk, so a slot whose binding says `tier=auto` still steps
+  down through a mash: the tier that stands in is another action.
+
+What it costs, and what it does not cover:
+
+- A single tap made in the lock to queue the same action again is lost: about six in
+  this log (Thundaga four, Stonega two).
+- A mash kept up chains a tap later than the held press went: 0.1 to 0.3s a cast.
+- **A family with charges** (stratagems, Quick Draw, Ready) reads as no recast, so a
+  mash that outlasts the 0.5s ability lock still spends a second charge. Nobody has
+  asked; no log here has one.
+- A macro's cast, or GearSwap's own, is nobody's: a bar press of that action in its
+  lock is held as ever.
+
+From review (round 1, issues):
+
+- **A double tap begun on a recast nearly up still cast twice.** A press let through
+  0.7s or less from ready begins no wait, so `already_going` did not know it: a second
+  tap before its start went out again, or was held as an ordinary press and released
+  after the lock. `already_going` now asks `last`: on its way while its send is
+  unanswered, and for two seconds after a press no wait runs on. It is asked ahead of
+  the recast test, and at a cursor's OK too.
+- **GearSwap's buff in a weaponskill's place.** The buff's finish answers the press, and
+  the weaponskill GearSwap sends itself 1.1s later was nobody's - while its own lock on
+  other weaponskill presses ends with that weaponskill (`user_aftercast`, read in
+  Kevin's User-Globals.lua), so a tap held through it would go again with TP in hand.
+  A packet of the press's kind and name leaving within two seconds of the press is now
+  the press going out, whoever sent it (`on_outgoing`). Keeping the press "on its way"
+  across the buff's finish was the first form and was dropped before the second round:
+  it swallowed the taps made in a cast of GearSwap's own that took the press's place,
+  which are how that press goes after all. A spec pins each.
+- **A repeat tapped during the cast took the place of another held press**, and the
+  finish then lost both. It is swallowed instead (`a repeat (<other> is held)`), as it
+  is in the lock.
+- **A press sent to be refused on a recast far off overwrote `last`.** Only one the
+  game takes is the bar's last press.
+- Found on the way: a second packet of the same spell leaving during its cast - a
+  macro's, or a tap sent on to be refused - marked the press awaited again, and the
+  finish was then taken for a new press's and kept the repeat it should have dropped.
+  A finish that ends the cast the press began is that cast's before it is anything
+  else's; a spell's has to name the spell its start named, so another spell's finish
+  with an old start still open stays the newer press's. A spec pins each.
+
+From review (round 2, issues):
+
+- **A job ability tapped 0.5 to 0.7s before its recast was up locked its slot for two
+  seconds.** The queue lets it through as near ready; Kevin's GearSwap cancels an
+  ability more than 0.5s from ready (`check_recast` in Sel-Utility.lua, `latency = .5`),
+  with no packet and no 0x029, so nothing answered the press and every tap of the next
+  two seconds read `already going`, the ones made after the recast was up among them.
+  A press let through and not yet seen leaving is on its way for `LEAVE_BACKSTOP`
+  (0.6s), as one sent on its way is, and no longer. `OWN_SECONDS` still bounds how late
+  its packet may leave and still be its own.
+- A repeat made during the cast is held whatever is on its way by then (a macro's
+  packet of the same spell, sent into the cast), so a cast cut short still goes again.
+- Three clean-ups failed no spec with their lines gone - a start grounding the last
+  cast, the 30s backstop, a weaponskill's target dying under it. A spec pins each, and
+  with all three lines taken out of a scratch copy those specs are the ones that fail.
+- A spec that passed whatever `OWN_SECONDS` was now has GearSwap's weaponskill leave
+  more than two seconds after the press.
+- **Open, Kevin's call: a `tier=auto` slot.** Mashed through its lock it still casts
+  the next tier down, as it did before this change, the tier walk being asked ahead of
+  the queue. Left as it was, and not settled: the reviewer's question is whether "Never
+  queue it" was said of the spell or of the slot.
+
+From review (round 3, issues), both in GearSwap's buff-for-a-weaponskill path, by the
+timings above (the buff's finish 0.69 to 1.20s after it left, the weaponskill 1.08 to
+1.12s):
+
+- **A tap held in the buff's lock was still held when the weaponskill left and
+  started**, and being no repeat by then it went at the lock's end. A press of the
+  action held as its cast begins is a repeat of it now (`taken_off`), let go at the
+  finish, and sent after all where the weaponskill could not land.
+- **The weaponskill leaving before the buff's finish came** (1 of 13) was forgotten by
+  that finish, which answered every press. The press now has a `state`: "awaited";
+  "passed" once another action's start or finish has come in its place with its own
+  packet unseen; nil once answered, refused or given up. Another action's answer leaves
+  it awaited where its own packet has left, for as long as that packet's answer is due
+  (`left_until`, the wait `on_outgoing` already keeps). Only a passed or awaited press
+  is taken up again by a packet of its own, so one already answered or refused is not
+  revived by a later send. Two specs that predate the branch say as much in their
+  titles ("forgets what was going once ...") and still pass untouched, but they assert
+  only that the press was taken, which a swallow and a hold both are: what pins it is
+  "is kept for a cast cut short though another packet of it left during the cast".
+- The comment and CLAUDE.md said the two seconds after the lock swallow what "was
+  waited on or went as it was"; a recast far off, sent to be refused until now, is
+  swallowed there too. Worded so.
+- A cursor's OK on a recast nearly up being the bar's last press had no spec. It has.
+- Items are named by no resource here, so any item packet within two seconds of a bar
+  item's press is taken for it. Left: the item's own id at its start is a guess
+  (ITEM_SLACK's note), and a name test on a wrong guess would lose every item's flight.
+- Each review round had found a line no spec failed without, so the new lines were
+  put through a mutation pass before the fourth: 36 one-line changes, each run against
+  the queue's spec in a scratch copy. Four were not caught at first. One was a branch
+  nothing could reach and is gone; the other three have a spec each now (a press
+  answered by another KIND of action where nothing names either, a tap held before the
+  finish of an ability that has no start, and a tap made while the buff sent in a
+  press's place is still unanswered). All 36 fail a spec.
+
+From review (round 4, issues): the logic held on every path traced, and one line had
+no spec behind it.
+
+- **The queue's main flow was unpinned.** `taken_off` marks a held press a repeat only
+  where it is of the same action at the same target; without that test the NEXT action,
+  pressed while the first is still on its way, would be dropped at the first one's
+  finish, and nothing failed. Pinned for a press and for a cursor's pick.
+- An item, a ranged attack and a pet command have a spec each: an item's packet names
+  nothing and a ranged attack has no name, so each is known by its kind alone.
+- A cast closed while it runs by a finish that is not its own - another spell's, or
+  another kind's - left the flight reading as casting until the next start, so every
+  press of that action read as a repeat made during it. Such a finish grounds it; one
+  that comes after a counted finish leaves the counted lock standing.
+- The wiki said "mashing sends its action once" and then that a mash kept up repeats.
+  It says taps now, and names the `tier=auto` slot that still steps down.
+- The mutation pass was widened to 49 changes, the kinds, the three halves of
+  `same_press` and the new grounding among them. Two more were not caught - a late
+  finish of the bar's own cast taken for a newer press of the same kind where nothing
+  names either, and two party members told apart by their word alone (`<p1>`, `<p2>`
+  pin to no id) - and have a spec each. All 49 fail a spec.
+
+Round 5 was clean. Its notes, each marked optional, and none acted on in the code:
+
+- `grounded()` leaves the mark on a press held as a repeat, where its comment says that
+  press goes as any held press. Nothing can let go of it by then: a new press is taken
+  for the bar's only after a bar send, which first drops or releases what is held. A
+  line clearing the mark failed no spec in the mutation pass and went for that reason.
+- A refusal names no action. One of GearSwap's own - its buff refused - arriving while
+  the bar's press is on its way ends that press's wait, its start is then nobody's,
+  and a mash through that cast is held and released as before this change. Not a
+  regression, and under "does not cover" in CLAUDE.md.
+- **Open, Kevin's call**, with the `tier=auto` slot: a press made DURING the cast is
+  held until the cast finishes, so that one cut short goes again as it always has.
+  That is the queue's old behaviour kept, and it was in the proposal Kevin read before
+  "Never queue it", but he was not asked it in so many words.
+
+In-client row 59. No spec that predates the change needed touching.

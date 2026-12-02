@@ -864,6 +864,1014 @@ describe("the action queue", function()
     end)
   end)
 
+  --[[ A mash is meant to send its action once. Sudden Lunge was pressed 24
+       times over 4.3s, the taps after its start were held, and it was cast
+       again when its recast came up 0.35s after the lock; under Sekkanoki
+       one tap of Entropy 0.06s after its start spent the TP Cross Reaper was to
+       have (Kevin's logs, 2026-11-29 and 11-30). So another press of what the
+       bar last sent, at the same target, queues nothing until that action
+       could go again, and a press made after that sends it (Kevin,
+       2026-12-01). ]]
+  describe("another press of what the bar just sent", function()
+    local LUNGE = spell("Sudden Lunge", "t")
+    local LUNGE_COMMAND = 'input /ma "Sudden Lunge" <t>'
+    local LUNGE_ID = 692
+
+    -- The bar's press of it with nothing busy: it goes, and its packet leaves.
+    local function pressed(queue)
+      assert.is_false(queue.press(LUNGE, LUNGE_COMMAND))
+      queue.on_outgoing(0x01A, outgoing_action(MAGIC, LUNGE_ID))
+    end
+
+    local function started(queue)
+      queue.on_action(start_of(8, LUNGE_ID))
+    end
+
+    local function finished(queue)
+      queue.on_action(action(4, LUNGE_ID))
+    end
+
+    -- Pressed, started and finished: its lock is running.
+    local function cast(queue)
+      pressed(queue)
+      started(queue)
+      finished(queue)
+    end
+
+    describe("in its own lock", function()
+      it("is swallowed, holding nothing", function()
+        local queue, env = world()
+        cast(queue)
+        env.now = env.now + 1
+        assert.is_true((queue.press(LUNGE, LUNGE_COMMAND)))
+        assert.is_nil(queue.held())
+      end)
+
+      it("sends nothing when the lock clears", function()
+        local queue, env = world()
+        cast(queue)
+        env.now = env.now + 1
+        queue.press(LUNGE, LUNGE_COMMAND)
+        env.now = env.now + 1.71
+        assert.is_nil(queue.step())
+      end)
+
+      it("leaves a press of another action held", function()
+        local queue, env = world()
+        cast(queue)
+        env.now = env.now + 1
+        queue.press(spell("Stone"), command("Stone"))
+        queue.press(LUNGE, LUNGE_COMMAND)
+        assert.are.equal(command("Stone"), queue.held().command)
+      end)
+
+      it("goes on a press made once the lock is over", function()
+        local queue, env = world()
+        cast(queue)
+        env.now = env.now + 2.71
+        assert.is_false(queue.press(LUNGE, LUNGE_COMMAND))
+        assert.is_nil(queue.held())
+      end)
+
+      it("is swallowed in the lock of what was held and released, too", function()
+        local queue, env = world()
+        finish_cast(queue)
+        queue.press(LUNGE, LUNGE_COMMAND)
+        env.now = env.now + 2.71
+        assert.are.equal(LUNGE_COMMAND, queue.step())
+        queue.on_outgoing(0x01A, outgoing_action(MAGIC, LUNGE_ID))
+        started(queue)
+        finished(queue)
+        env.now = env.now + 1
+        assert.is_true((queue.press(LUNGE, LUNGE_COMMAND)))
+        assert.is_nil(queue.held())
+      end)
+    end)
+
+    --[[ Nothing says a cast will finish, and one cut short is to go again as
+         it always has: so a press made during it is kept until it does. ]]
+    describe("during its cast", function()
+      it("is kept while the cast may yet be cut short", function()
+        local queue = world()
+        pressed(queue)
+        started(queue)
+        assert.is_true((queue.press(LUNGE, LUNGE_COMMAND)))
+        assert.are.equal(LUNGE_COMMAND, queue.held().command)
+      end)
+
+      it("is let go when the cast finishes", function()
+        local queue = world()
+        pressed(queue)
+        started(queue)
+        queue.press(LUNGE, LUNGE_COMMAND)
+        finished(queue)
+        assert.is_nil(queue.held())
+      end)
+
+      it("is kept for a cast cut short though another packet of it left during the cast", function()
+        local queue, env = world()
+        pressed(queue)
+        started(queue)
+        queue.on_outgoing(0x01A, outgoing_action(MAGIC, LUNGE_ID))
+        queue.press(LUNGE, LUNGE_COMMAND)
+        queue.on_action(action(8, INTERRUPTED))
+        env.now = env.now + 2.71
+        assert.are.equal(LUNGE_COMMAND, queue.step())
+      end)
+
+      --[[ A cast that is over without its finish - another start, the 30s
+           backstop, its target dead - leaves a press of that action a press
+           like any other, which a repeat is not: it takes a held press's
+           place. ]]
+      it("is a press like any other once another cast has started, the first being over", function()
+        local queue = world()
+        pressed(queue)
+        started(queue)
+        start_cast(queue)
+        queue.press(spell("Stone"), command("Stone"))
+        queue.press(LUNGE, LUNGE_COMMAND)
+        assert.are.equal(LUNGE_COMMAND, queue.held().command)
+      end)
+
+      it("is a press like any other once a finish that is not its own has closed its cast", function()
+        local queue, env = world()
+        env.names[LUNGE_ID], env.names[5] = "Sudden Lunge", "Head Butt"
+        pressed(queue)
+        started(queue)
+        queue.on_action(action(4, 5))
+        queue.press(spell("Stone"), command("Stone"))
+        queue.press(LUNGE, LUNGE_COMMAND)
+        assert.are.equal(LUNGE_COMMAND, queue.held().command)
+      end)
+
+      it("is a press like any other once its cast has gone thirty seconds with no finish", function()
+        local queue, env = world()
+        pressed(queue)
+        started(queue)
+        env.now = env.now + 30.01
+        queue.step()
+        queue.on_action(action(6, 31))
+        queue.press(spell("Stone"), command("Stone"))
+        queue.press(LUNGE, LUNGE_COMMAND)
+        assert.are.equal(LUNGE_COMMAND, queue.held().command)
+      end)
+
+      it("is let go at the finish though another packet of it left during the cast", function()
+        local queue = world()
+        pressed(queue)
+        started(queue)
+        queue.press(LUNGE, LUNGE_COMMAND)
+        queue.on_outgoing(0x01A, outgoing_action(MAGIC, LUNGE_ID))
+        finished(queue)
+        assert.is_nil(queue.held())
+      end)
+
+      it("leaves a press of another action held, as it does in the lock", function()
+        local queue = world()
+        pressed(queue)
+        started(queue)
+        queue.press(spell("Stone"), command("Stone"))
+        assert.is_true((queue.press(LUNGE, LUNGE_COMMAND)))
+        assert.are.equal(command("Stone"), queue.held().command)
+        finished(queue)
+        assert.are.equal(command("Stone"), queue.held().command)
+      end)
+
+      it("goes after the lock of a cast that was cut short", function()
+        local queue, env = world()
+        pressed(queue)
+        started(queue)
+        queue.press(LUNGE, LUNGE_COMMAND)
+        queue.on_action(action(8, INTERRUPTED))
+        env.now = env.now + 2.71
+        assert.are.equal(LUNGE_COMMAND, queue.step())
+      end)
+
+      it("is held in the lock of a cast that was cut short, as any press is", function()
+        local queue, env = world()
+        pressed(queue)
+        started(queue)
+        queue.on_action(action(8, INTERRUPTED))
+        env.now = env.now + 1
+        queue.press(LUNGE, LUNGE_COMMAND)
+        assert.are.equal(LUNGE_COMMAND, queue.held().command)
+      end)
+
+      it("is let go when the finish never comes and is counted", function()
+        local queue, env = world()
+        env.casts.spell[LUNGE_ID] = 0.5
+        pressed(queue)
+        started(queue)
+        queue.press(LUNGE, LUNGE_COMMAND)
+        env.now = env.now + 1.31
+        queue.step()
+        assert.is_nil(queue.held())
+      end)
+
+      it("is swallowed in the lock a counted finish starts", function()
+        local queue, env = world()
+        env.casts.spell[LUNGE_ID] = 0.5
+        pressed(queue)
+        started(queue)
+        env.now = env.now + 1.31
+        queue.step()
+        env.now = env.now + 1
+        assert.is_true((queue.press(LUNGE, LUNGE_COMMAND)))
+        assert.is_nil(queue.held())
+      end)
+
+      it("is swallowed in the lock of the finish itself, where that comes late", function()
+        local queue, env = world()
+        env.casts.spell[LUNGE_ID] = 0.5
+        pressed(queue)
+        started(queue)
+        env.now = env.now + 1.31
+        queue.step()
+        env.now = env.now + 0.5
+        finished(queue)
+        -- Past the lock counted from the wait's end, inside the finish's own.
+        env.now = env.now + 2.5
+        assert.is_true((queue.press(LUNGE, LUNGE_COMMAND)))
+        assert.is_nil(queue.held())
+      end)
+
+      --[[ A start whose finish never came stays open for one, and an ability
+           has no start of its own to tell it from that finish. ]]
+      it("is not swallowed in another kind of action's lock, where its own finish never came", function()
+        local queue, env = world()
+        env.casts.spell[LUNGE_ID] = 0.5
+        pressed(queue)
+        started(queue)
+        env.now = env.now + 1.31
+        queue.step()
+        env.now = env.now + 2.8
+        queue.on_action(action(6, 31))
+        env.now = env.now + 0.2
+        queue.press(LUNGE, LUNGE_COMMAND)
+        assert.are.equal(LUNGE_COMMAND, queue.held().command)
+      end)
+
+      it("is still swallowed in its counted lock after another kind of action's finish", function()
+        local queue, env = world()
+        env.casts.spell[LUNGE_ID] = 0.5
+        pressed(queue)
+        started(queue)
+        env.now = env.now + 1.31
+        queue.step()
+        env.now = env.now + 0.5
+        queue.on_action(action(6, 31))
+        -- The ability's lock is over by now, and the counted one is not.
+        env.now = env.now + 0.7
+        assert.is_true((queue.press(LUNGE, LUNGE_COMMAND)))
+        assert.is_nil(queue.held())
+      end)
+
+      --[[ Lag twice over: the first cast's finish never came, so its start is
+           still open, and the next press's start was lost. The finish that
+           comes names the spell, and it is the next press's. ]]
+      it("leaves the finish of a newer press to that press, where its own never came", function()
+        local queue, env = world()
+        env.names[LUNGE_ID], env.names[5] = "Sudden Lunge", "Head Butt"
+        env.casts.spell[LUNGE_ID] = 0.5
+        pressed(queue)
+        started(queue)
+        env.now = env.now + 1.31
+        queue.step()
+        env.now = env.now + 2.8
+        local butt = spell("Head Butt", "t")
+        assert.is_false(queue.press(butt, 'input /ma "Head Butt" <t>'))
+        queue.on_outgoing(0x01A, outgoing_action(MAGIC, 5))
+        queue.on_action(action(4, 5))
+        env.now = env.now + 1
+        assert.is_true((queue.press(butt, 'input /ma "Head Butt" <t>')))
+        assert.is_nil(queue.held())
+      end)
+
+      it("does not take its own late finish for a newer press of the same kind, where nothing names either", function()
+        local queue, env = world()
+        env.casts.spell[LUNGE_ID] = 0.5
+        pressed(queue)
+        started(queue)
+        env.now = env.now + 1.31
+        queue.step()
+        env.now = env.now + 2.8
+        assert.is_false(queue.press(spell("Stone"), command("Stone")))
+        queue.on_outgoing(0x01A, outgoing_action(MAGIC))
+        finished(queue)
+        queue.press(spell("Stone"), command("Stone"))
+        assert.are.equal(command("Stone"), queue.held().command)
+      end)
+
+      it("is held again where the finish that comes late is an interrupt", function()
+        local queue, env = world()
+        env.casts.spell[LUNGE_ID] = 0.5
+        pressed(queue)
+        started(queue)
+        env.now = env.now + 1.31
+        queue.step()
+        env.now = env.now + 0.5
+        queue.on_action(action(8, INTERRUPTED))
+        env.now = env.now + 1
+        queue.press(LUNGE, LUNGE_COMMAND)
+        assert.are.equal(LUNGE_COMMAND, queue.held().command)
+      end)
+    end)
+
+    --[[ Sudden Lunge's recast ended 0.35s after its lock: a tap there went as
+         it was, or was held for the recast, and either cast it again. ]]
+    describe("as its recast comes up after the lock", function()
+      it("is swallowed where it would have gone as it was", function()
+        local queue, env = world()
+        cast(queue)
+        env.now = env.now + 2.8
+        env.recast["Sudden Lunge"] = 0.26
+        assert.is_true((queue.press(LUNGE, LUNGE_COMMAND)))
+        assert.is_nil(queue.held())
+      end)
+
+      it("is swallowed where it would have been held for the recast", function()
+        local queue, env = world()
+        cast(queue)
+        env.now = env.now + 2.8
+        env.recast["Sudden Lunge"] = 1.5
+        assert.is_true((queue.press(LUNGE, LUNGE_COMMAND)))
+        assert.is_nil(queue.held())
+      end)
+
+      it("goes on a press made once the recast is up", function()
+        local queue, env = world()
+        cast(queue)
+        env.now = env.now + 3.1
+        assert.is_false(queue.press(LUNGE, LUNGE_COMMAND))
+      end)
+
+      it("is the game's to refuse again from two seconds after the lock", function()
+        local queue, env = world()
+        cast(queue)
+        env.now = env.now + 4.71
+        env.recast["Sudden Lunge"] = 5
+        assert.is_false(queue.press(LUNGE, LUNGE_COMMAND))
+        assert.is_nil(queue.held())
+      end)
+
+      it("is held for a recast nearly up again from two seconds after the lock", function()
+        local queue, env = world()
+        cast(queue)
+        env.now = env.now + 4.71
+        env.recast["Sudden Lunge"] = 1.5
+        queue.press(LUNGE, LUNGE_COMMAND)
+        assert.are.equal(LUNGE_COMMAND, queue.held().command)
+      end)
+    end)
+
+    --[[ The queue's main flow: the next action, pressed while the first is
+         still on its way, is held, and it is no repeat of the first. ]]
+    it("leaves another action pressed before its start held through the cast and the finish", function()
+      local queue, env = world()
+      pressed(queue)
+      queue.press(spell("Stone"), command("Stone"))
+      started(queue)
+      finished(queue)
+      assert.are.equal(command("Stone"), queue.held().command)
+      env.now = env.now + 2.71
+      assert.are.equal(command("Stone"), queue.step())
+    end)
+
+    it("sends a mash once, and again on the first tap after it is ready", function()
+      local queue, env = world()
+      local began, sends, recast_until = env.now, 0, nil
+      local function mash_until(at)
+        while env.now < began + at do
+          env.recast["Sudden Lunge"] = recast_until ~= nil and math.max(recast_until - env.now, 0) or 0
+          if not queue.press(LUNGE, LUNGE_COMMAND) then
+            sends = sends + 1
+            queue.on_outgoing(0x01A, outgoing_action(MAGIC, LUNGE_ID))
+          end
+          if queue.step() ~= nil then
+            sends = sends + 1
+          end
+          env.now = env.now + 0.2
+        end
+      end
+      mash_until(0.5)
+      started(queue)
+      mash_until(1.3)
+      finished(queue)
+      recast_until = env.now + 3.06
+      mash_until(4.3)
+      assert.are.equal(1, sends)
+      assert.is_nil(queue.held())
+      mash_until(4.7)
+      assert.are.equal(2, sends)
+    end)
+
+    it("is held as ever at another target", function()
+      local queue, env = world()
+      cast(queue)
+      env.pinned = 54321
+      env.now = env.now + 1
+      queue.press(LUNGE, LUNGE_COMMAND)
+      assert.are.equal(54321, queue.held().target)
+    end)
+
+    --[[ A party member's word pins to no id, so the word is all that tells
+         one from the next: Cure on <p1>, then on <p2>. ]]
+    it("goes as it always did at another party member, told apart by the word alone", function()
+      local queue, env = world()
+      assert.is_false(queue.press(spell("Cure", "p1"), 'input /ma "Cure" <p1>'))
+      queue.on_outgoing(0x01A, outgoing_action(MAGIC, 1))
+      queue.on_action(start_of(8, 1))
+      queue.on_action(action(4, 1))
+      env.now = env.now + 1
+      assert.is_false(queue.press(spell("Cure", "p2"), 'input /ma "Cure" <p2>'))
+      assert.is_true((queue.press(spell("Cure", "p1"), 'input /ma "Cure" <p1>')))
+    end)
+
+    it("is held as ever where the bar did not send the first", function()
+      local queue, env = world()
+      queue.on_outgoing(0x01A, outgoing_action(MAGIC, LUNGE_ID))
+      started(queue)
+      finished(queue)
+      env.now = env.now + 1
+      queue.press(LUNGE, LUNGE_COMMAND)
+      assert.are.equal(LUNGE_COMMAND, queue.held().command)
+    end)
+
+    it("goes again where the first was refused", function()
+      local queue = world()
+      pressed(queue)
+      queue.on_message(battle_message(ME, 17))
+      assert.is_false(queue.press(LUNGE, LUNGE_COMMAND))
+    end)
+
+    it("is held in the lock of an interrupt that came with no start, the first having failed", function()
+      local queue, env = world()
+      pressed(queue)
+      queue.on_action(action(8, INTERRUPTED))
+      env.now = env.now + 1
+      queue.press(LUNGE, LUNGE_COMMAND)
+      assert.are.equal(LUNGE_COMMAND, queue.held().command)
+    end)
+
+    it("is forgotten with the lock at a zone", function()
+      local queue, env = world()
+      cast(queue)
+      queue.clear("zone")
+      finish_cast(queue)
+      env.now = env.now + 1
+      queue.press(LUNGE, LUNGE_COMMAND)
+      assert.are.equal(LUNGE_COMMAND, queue.held().command)
+    end)
+
+    --[[ GearSwap may put another action in a press's place: Kevin's uses
+         Berserk for a weaponskill and sends the weaponskill a second later,
+         and its spell_stepdown casts a lower tier. Neither is the press. ]]
+    describe("where something else answered the press", function()
+      local BLADE = { type = "ws", action = "Savage Blade", target = "t" }
+      local BLADE_COMMAND = 'input /ws "Savage Blade" <t>'
+
+      --[[ Kevin's GearSwap: the weaponskill is cancelled, Berserk goes in its
+           place, and the weaponskill is sent again 1.1s after the ability
+           left. Its own lock on other weaponskill presses ends with that
+           weaponskill, so a tap held through it would go again. ]]
+      describe("with a buff sent in a weaponskill's place", function()
+        -- Blade pressed, and Berserk going out and finishing in its place.
+        local function buffed(queue, env)
+          env.names[31], env.names[42] = "Berserk", "Savage Blade"
+          assert.is_false(queue.press(BLADE, BLADE_COMMAND))
+          queue.on_outgoing(0x01A, outgoing_action(ABILITY, 31))
+          env.now = env.now + 0.6
+          queue.on_action(action(6, 31))
+        end
+
+        it("is swallowed while the buff sent in its place is still unanswered", function()
+          local queue, env = world()
+          env.names[31], env.names[42] = "Berserk", "Savage Blade"
+          assert.is_false(queue.press(BLADE, BLADE_COMMAND))
+          queue.on_outgoing(0x01A, outgoing_action(ABILITY, 31))
+          env.now = env.now + 0.7
+          assert.is_true((queue.press(BLADE, BLADE_COMMAND)))
+          assert.is_nil(queue.held())
+        end)
+
+        it("is held in the buff's lock, as any press is: nothing says the weaponskill will come", function()
+          local queue, env = world()
+          buffed(queue, env)
+          env.now = env.now + 0.2
+          queue.press(BLADE, BLADE_COMMAND)
+          assert.are.equal(BLADE_COMMAND, queue.held().command)
+        end)
+
+        it("takes the weaponskill for the press where a tap held in the buff's lock went first", function()
+          local queue, env = world()
+          buffed(queue, env)
+          env.now = env.now + 0.2
+          queue.press(BLADE, BLADE_COMMAND)
+          env.now = env.now + 0.31
+          assert.are.equal(BLADE_COMMAND, queue.step())
+          env.now = env.now + 0.1
+          queue.on_outgoing(0x01A, outgoing_action(WEAPONSKILL, 42, 12345))
+          env.now = env.now + 0.6
+          queue.on_action(weaponskill_at(12345))
+          queue.press(BLADE, BLADE_COMMAND)
+          queue.on_action(action(3, 42))
+          assert.is_nil(queue.held())
+        end)
+
+        --[[ The buff's finish came 0.69 to 1.20s after it left and the
+             weaponskill 1.08 to 1.12s after: a tap held in the buff's lock
+             is still held when that weaponskill leaves and starts. ]]
+        it("lets a tap held in the buff's lock go at the weaponskill's finish, where that send left first", function()
+          local queue, env = world()
+          buffed(queue, env)
+          env.now = env.now + 0.2
+          queue.press(BLADE, BLADE_COMMAND)
+          queue.on_outgoing(0x01A, outgoing_action(WEAPONSKILL, 42, 12345))
+          env.now = env.now + 0.4
+          queue.on_action(weaponskill_at(12345))
+          queue.on_action(action(3, 42))
+          env.now = env.now + 2.41
+          assert.is_nil(queue.step())
+        end)
+
+        it("sends that tap after all, where the weaponskill started and could not land", function()
+          local queue, env = world()
+          buffed(queue, env)
+          env.now = env.now + 0.2
+          queue.press(BLADE, BLADE_COMMAND)
+          queue.on_outgoing(0x01A, outgoing_action(WEAPONSKILL, 42, 12345))
+          env.now = env.now + 0.4
+          queue.on_action(weaponskill_at(12345))
+          queue.on_action(too_far())
+          env.now = env.now + 2.41
+          assert.are.equal(BLADE_COMMAND, queue.step())
+        end)
+
+        it("takes the weaponskill for the press where it left before the buff's finish came", function()
+          local queue, env = world()
+          env.names[31], env.names[42] = "Berserk", "Savage Blade"
+          assert.is_false(queue.press(BLADE, BLADE_COMMAND))
+          queue.on_outgoing(0x01A, outgoing_action(ABILITY, 31))
+          env.now = env.now + 1.08
+          queue.on_outgoing(0x01A, outgoing_action(WEAPONSKILL, 42, 12345))
+          env.now = env.now + 0.07
+          queue.on_action(action(6, 31))
+          env.now = env.now + 0.5
+          queue.on_action(weaponskill_at(12345))
+          queue.press(BLADE, BLADE_COMMAND)
+          queue.on_action(action(3, 42))
+          assert.is_nil(queue.held())
+        end)
+
+        it("is swallowed once that send has left, until its start", function()
+          local queue, env = world()
+          buffed(queue, env)
+          env.now = env.now + 0.6
+          queue.on_outgoing(0x01A, outgoing_action(WEAPONSKILL, 42, 12345))
+          env.now = env.now + 0.3
+          assert.is_true((queue.press(BLADE, BLADE_COMMAND)))
+          assert.is_nil(queue.held())
+        end)
+
+        it("takes that weaponskill for the press, and lets a tap in it go at its finish", function()
+          local queue, env = world()
+          buffed(queue, env)
+          env.now = env.now + 0.6
+          queue.on_outgoing(0x01A, outgoing_action(WEAPONSKILL, 42, 12345))
+          env.now = env.now + 0.6
+          queue.on_action(weaponskill_at(12345))
+          queue.press(BLADE, BLADE_COMMAND)
+          queue.on_action(action(3, 42))
+          assert.is_nil(queue.held())
+        end)
+
+        it("is held as ever where that send came more than two seconds after the press, which is another's", function()
+          local queue, env = world()
+          buffed(queue, env)
+          env.now = env.now + 1.41
+          queue.on_outgoing(0x01A, outgoing_action(WEAPONSKILL, 42, 12345))
+          env.now = env.now + 0.6
+          queue.on_action(weaponskill_at(12345))
+          queue.press(BLADE, BLADE_COMMAND)
+          queue.on_action(action(3, 42))
+          assert.are.equal(BLADE_COMMAND, queue.held().command)
+        end)
+      end)
+
+      it("is held as ever after an action of another kind, where nothing names either", function()
+        local queue, env = world()
+        assert.is_false(queue.press(BLADE, BLADE_COMMAND))
+        queue.on_outgoing(0x01A, outgoing_action(ABILITY, 31))
+        queue.on_action(action(6, 31))
+        env.now = env.now + 0.2
+        queue.press(BLADE, BLADE_COMMAND)
+        assert.are.equal(BLADE_COMMAND, queue.held().command)
+      end)
+
+      --[[ The same with one ability in another's place: the one pressed has
+           no start, and its finish is where a tap held before it lets go. ]]
+      it("lets a held tap go at the finish of an ability sent after another in its place", function()
+        local queue, env = world()
+        env.names[31], env.names[32] = "Berserk", "Warcry"
+        local warcry = { type = "ja", action = "Warcry", target = "me" }
+        local warcry_command = 'input /ja "Warcry" <me>'
+        assert.is_false(queue.press(warcry, warcry_command))
+        queue.on_outgoing(0x01A, outgoing_action(ABILITY, 31))
+        env.now = env.now + 0.6
+        queue.on_action(action(6, 31))
+        env.now = env.now + 0.2
+        queue.press(warcry, warcry_command)
+        assert.are.equal(warcry_command, queue.held().command)
+        queue.on_outgoing(0x01A, outgoing_action(ABILITY, 32))
+        env.now = env.now + 0.6
+        queue.on_action(action(6, 32))
+        assert.is_nil(queue.held())
+      end)
+
+      --[[ GearSwap's own cast leaving as the bar's press does: the press is
+           dropped, and a tap made in that cast is the way it goes after all. ]]
+      it("is held as ever in a cast that took the press's place", function()
+        local queue, env = world()
+        env.names[LUNGE_ID] = "Sudden Lunge"
+        env.names[5] = "Head Butt"
+        assert.is_false(queue.press(LUNGE, LUNGE_COMMAND))
+        queue.on_outgoing(0x01A, outgoing_action(MAGIC, 5))
+        env.now = env.now + 0.3
+        queue.on_action(start_of(8, 5))
+        env.now = env.now + 0.2
+        queue.press(LUNGE, LUNGE_COMMAND)
+        assert.are.equal(LUNGE_COMMAND, queue.held().command)
+      end)
+
+      it("is not mistaken for a later press sent to be refused on its recast", function()
+        local queue, env = world()
+        env.names[LUNGE_ID] = "Sudden Lunge"
+        pressed(queue)
+        env.recast.Stone = 5
+        assert.is_false(queue.press(spell("Stone"), command("Stone")))
+        started(queue)
+        queue.press(LUNGE, LUNGE_COMMAND)
+        finished(queue)
+        assert.is_nil(queue.held())
+      end)
+
+      --[[ The press's own packet left into a cast of another spell that got
+           there first, and the game refuses it. ]]
+      it("is held as ever through a cast of another name, once the press is refused, and after it", function()
+        local queue, env = world()
+        env.names[LUNGE_ID] = "Sudden Lunge"
+        env.names[5] = "Head Butt"
+        pressed(queue)
+        queue.on_action(start_of(8, 5))
+        queue.on_message(battle_message(ME, 17))
+        queue.press(LUNGE, LUNGE_COMMAND)
+        queue.on_action(action(4, 5))
+        assert.are.equal(LUNGE_COMMAND, queue.held().command)
+        env.now = env.now + 1
+        queue.press(LUNGE, LUNGE_COMMAND)
+        assert.are.equal(LUNGE_COMMAND, queue.held().command)
+      end)
+
+      it("is swallowed in that cast until the game has answered the press, its packet having left", function()
+        local queue, env = world()
+        env.names[LUNGE_ID] = "Sudden Lunge"
+        env.names[5] = "Head Butt"
+        pressed(queue)
+        queue.on_action(start_of(8, 5))
+        assert.is_true((queue.press(LUNGE, LUNGE_COMMAND)))
+        assert.is_nil(queue.held())
+      end)
+
+      it("knows its own cast by name, in whatever case it was bound", function()
+        local queue, env = world()
+        env.names[LUNGE_ID] = "Sudden Lunge"
+        local typed = spell("sudden lunge", "t")
+        assert.is_false(queue.press(typed, LUNGE_COMMAND))
+        queue.on_outgoing(0x01A, outgoing_action(MAGIC, LUNGE_ID))
+        started(queue)
+        finished(queue)
+        env.now = env.now + 1
+        assert.is_true((queue.press(typed, LUNGE_COMMAND)))
+        assert.is_nil(queue.held())
+      end)
+    end)
+
+    --[[ A press 0.7s or less from ready goes as it is and the game takes it,
+         with no wait begun on it: its cast is the bar's all the same. ]]
+    describe("where the first went on a recast nearly up", function()
+      it("is swallowed in that cast's lock", function()
+        local queue, env = world()
+        env.recast["Sudden Lunge"] = 0.5
+        assert.is_false(queue.press(LUNGE, LUNGE_COMMAND))
+        env.recast["Sudden Lunge"] = 0
+        queue.on_outgoing(0x01A, outgoing_action(MAGIC, LUNGE_ID))
+        started(queue)
+        finished(queue)
+        env.now = env.now + 1
+        assert.is_true((queue.press(LUNGE, LUNGE_COMMAND)))
+        assert.is_nil(queue.held())
+      end)
+
+      it("is swallowed while that first is on its way, before its packet is seen", function()
+        local queue, env = world()
+        env.recast["Sudden Lunge"] = 0.5
+        assert.is_false(queue.press(LUNGE, LUNGE_COMMAND))
+        env.now = env.now + 0.1
+        env.recast["Sudden Lunge"] = 0.4
+        assert.is_true((queue.press(LUNGE, LUNGE_COMMAND)))
+        assert.is_nil(queue.held())
+      end)
+
+      it("is swallowed once its packet has left, until its start", function()
+        local queue, env = world()
+        env.recast["Sudden Lunge"] = 0.5
+        assert.is_false(queue.press(LUNGE, LUNGE_COMMAND))
+        queue.on_outgoing(0x01A, outgoing_action(MAGIC, LUNGE_ID))
+        env.now = env.now + 0.2
+        env.recast["Sudden Lunge"] = 0.3
+        assert.is_true((queue.press(LUNGE, LUNGE_COMMAND)))
+        assert.is_nil(queue.held())
+      end)
+
+      it("goes again where that first was refused", function()
+        local queue, env = world()
+        env.recast["Sudden Lunge"] = 0.5
+        assert.is_false(queue.press(LUNGE, LUNGE_COMMAND))
+        queue.on_outgoing(0x01A, outgoing_action(MAGIC, LUNGE_ID))
+        queue.on_message(battle_message(ME, 17))
+        env.recast["Sudden Lunge"] = 0.3
+        assert.is_false(queue.press(LUNGE, LUNGE_COMMAND))
+      end)
+
+      it("knows its finish by its packet, however long the cast, where its start was lost", function()
+        local queue, env = world()
+        env.casts.spell[LUNGE_ID] = 3
+        env.recast["Sudden Lunge"] = 0.5
+        assert.is_false(queue.press(LUNGE, LUNGE_COMMAND))
+        env.recast["Sudden Lunge"] = 0
+        queue.on_outgoing(0x01A, outgoing_action(MAGIC, LUNGE_ID))
+        env.now = env.now + 3.2
+        finished(queue)
+        env.now = env.now + 1
+        assert.is_true((queue.press(LUNGE, LUNGE_COMMAND)))
+        assert.is_nil(queue.held())
+      end)
+
+      --[[ GearSwap cancels a press it will not send with no packet at all:
+           Kevin's drops an ability more than 0.5s from ready. The taps after
+           it must not wait on a send that is not coming. ]]
+      it("goes again once that first has had its moment to leave and has not", function()
+        local queue, env = world()
+        env.recast["Sudden Lunge"] = 0.7
+        assert.is_false(queue.press(LUNGE, LUNGE_COMMAND))
+        env.now = env.now + 0.61
+        env.recast["Sudden Lunge"] = 0.09
+        assert.is_false(queue.press(LUNGE, LUNGE_COMMAND))
+      end)
+
+      it("is held as ever where the cast came more than two seconds on, which is another's", function()
+        local queue, env = world()
+        env.recast["Sudden Lunge"] = 0.5
+        assert.is_false(queue.press(LUNGE, LUNGE_COMMAND))
+        env.recast["Sudden Lunge"] = 0
+        env.now = env.now + 2.01
+        queue.on_outgoing(0x01A, outgoing_action(MAGIC, LUNGE_ID))
+        started(queue)
+        finished(queue)
+        env.now = env.now + 1
+        queue.press(LUNGE, LUNGE_COMMAND)
+        assert.are.equal(LUNGE_COMMAND, queue.held().command)
+      end)
+    end)
+
+    it("is swallowed in an ability's lock, which has no start", function()
+      local queue, env = world()
+      local berserk = { type = "ja", action = "Berserk", target = "me" }
+      assert.is_false(queue.press(berserk, 'input /ja "Berserk" <me>'))
+      queue.on_outgoing(0x01A, outgoing_action(ABILITY, 31))
+      queue.on_action(action(6, 31))
+      env.now = env.now + 0.2
+      assert.is_true((queue.press(berserk, 'input /ja "Berserk" <me>')))
+      assert.is_nil(queue.held())
+    end)
+
+    it("gives a pet command once", function()
+      local queue, env = world()
+      local fight = { type = "pet", action = "Fight", target = "t" }
+      assert.is_false(queue.press(fight, 'input /pet "Fight" <t>'))
+      queue.on_outgoing(0x01A, outgoing_action(ABILITY, 69))
+      queue.on_action(action(6, 69))
+      env.now = env.now + 0.2
+      assert.is_true((queue.press(fight, 'input /pet "Fight" <t>')))
+      assert.is_nil(queue.held())
+    end)
+
+    --[[ An item's packet names nothing, and a ranged attack has no name: each
+         is known by its kind alone. ]]
+    it("uses an item once", function()
+      local queue, env = world()
+      local potion = { type = "item", action = "Potion", target = "me" }
+      local potion_command = 'input /item "Potion" <me>'
+      assert.is_false(queue.press(potion, potion_command))
+      queue.on_outgoing(0x037, "")
+      queue.on_action(start_of(9, 4112))
+      queue.press(potion, potion_command)
+      assert.are.equal(potion_command, queue.held().command)
+      queue.on_action(action(5, 4112))
+      assert.is_nil(queue.held())
+      env.now = env.now + 0.5
+      assert.is_true((queue.press(potion, potion_command)))
+      assert.is_nil(queue.held())
+    end)
+
+    it("shoots once", function()
+      local queue, env = world()
+      local shot = { type = "ra", target = "t" }
+      assert.is_false(queue.press(shot, "input /ra <t>"))
+      queue.on_outgoing(0x01A, outgoing_action(RANGED, 0, 12345))
+      queue.on_action(start_of(12, 0))
+      queue.press(shot, "input /ra <t>")
+      assert.are.equal("input /ra <t>", queue.held().command)
+      queue.on_action(action(2, 0))
+      assert.is_nil(queue.held())
+      env.now = env.now + 0.5
+      assert.is_true((queue.press(shot, "input /ra <t>")))
+      assert.is_nil(queue.held())
+    end)
+
+    describe("of a weaponskill", function()
+      local ENTROPY = { type = "ws", action = "Entropy", target = "t" }
+      local ENTROPY_COMMAND = 'input /ws "Entropy" <t>'
+
+      -- Entropy pressed with TP in hand, started, and tapped again.
+      local function tapped_twice(queue, env)
+        env.player.vitals = { tp = 3000 }
+        assert.is_false(queue.press(ENTROPY, ENTROPY_COMMAND))
+        queue.on_outgoing(0x01A, outgoing_action(WEAPONSKILL, 42, 12345))
+        queue.on_action(weaponskill_at(12345))
+        queue.press(ENTROPY, ENTROPY_COMMAND)
+      end
+
+      it("spends its TP once, with enough in hand for another", function()
+        local queue, env = world()
+        tapped_twice(queue, env)
+        queue.on_action(action(3, 42))
+        env.now = env.now + 2.41
+        assert.is_nil(queue.step())
+        assert.is_nil(queue.held())
+      end)
+
+      it("goes again after one that started and could not land", function()
+        local queue, env = world()
+        tapped_twice(queue, env)
+        queue.on_action(too_far())
+        env.now = env.now + 2.41
+        assert.are.equal(ENTROPY_COMMAND, queue.step())
+      end)
+
+      it("is a press like any other once its target has died under it", function()
+        local queue, env = world()
+        env.player.vitals = { tp = 3000 }
+        assert.is_false(queue.press(ENTROPY, ENTROPY_COMMAND))
+        queue.on_outgoing(0x01A, outgoing_action(WEAPONSKILL, 42, 12345))
+        queue.on_action(weaponskill_at(12345))
+        falls(queue, 12345)
+        queue.step()
+        -- Past the lock the death starts, and the three seconds a corpse takes no weaponskill.
+        env.now = env.now + 3.01
+        queue.on_action(action(6, 31))
+        queue.press(spell("Stone"), command("Stone"))
+        queue.press(ENTROPY, ENTROPY_COMMAND)
+        assert.are.equal(ENTROPY_COMMAND, queue.held().command)
+      end)
+
+      it("is held in the lock of one that could not land, as any press is", function()
+        local queue, env = world()
+        env.player.vitals = { tp = 3000 }
+        assert.is_false(queue.press(ENTROPY, ENTROPY_COMMAND))
+        queue.on_outgoing(0x01A, outgoing_action(WEAPONSKILL, 42, 12345))
+        queue.on_action(weaponskill_at(12345))
+        queue.on_action(too_far())
+        env.now = env.now + 1
+        queue.press(ENTROPY, ENTROPY_COMMAND)
+        assert.are.equal(ENTROPY_COMMAND, queue.held().command)
+      end)
+    end)
+
+    describe("on a cursor", function()
+      local SLEEP = spell("Sleep II", "stnpc")
+      local SLEEP_COMMAND = 'input /ma "Sleep II" <stnpc>'
+      local SLEEP_ID = 259
+
+      -- The slot pressed and OK'd at `id`, as the game sends the numbers back.
+      local function picked(queue, id)
+        queue.press(SLEEP, SLEEP_COMMAND)
+        queue.on_text("/ta <stnpc>")
+        queue.on_text("/ta 777")
+        return queue.on_text("/ta " .. id)
+      end
+
+      -- OK'd at 12345 with nothing busy, cast, and a second into its lock.
+      local function cast_at_the_first_pick(queue, env)
+        local _, sent = picked(queue, 12345)
+        assert.are.equal('input /ma "Sleep II" <t>', sent)
+        queue.on_outgoing(0x01A, outgoing_action(MAGIC, SLEEP_ID))
+        queue.on_action(start_of(8, SLEEP_ID))
+        queue.on_action(action(4, SLEEP_ID))
+        env.now = env.now + 1
+      end
+
+      it("is swallowed at OK on the same pick", function()
+        local queue, env = world()
+        cast_at_the_first_pick(queue, env)
+        local kept, sent = picked(queue, 12345)
+        assert.is_true(kept)
+        assert.is_nil(sent)
+        assert.is_nil(queue.held())
+      end)
+
+      it("leaves another pick OK'd before its start held through the cast and the finish", function()
+        local queue, env = world()
+        local _, sent = picked(queue, 12345)
+        assert.are.equal('input /ma "Sleep II" <t>', sent)
+        env.words[54321] = "lastst"
+        picked(queue, 54321)
+        queue.on_outgoing(0x01A, outgoing_action(MAGIC, SLEEP_ID))
+        queue.on_action(start_of(8, SLEEP_ID))
+        queue.on_action(action(4, SLEEP_ID))
+        assert.are.equal(54321, queue.held().target)
+      end)
+
+      it("is kept at OK on the same pick during the cast, and let go when it finishes", function()
+        local queue = world()
+        local _, sent = picked(queue, 12345)
+        assert.are.equal('input /ma "Sleep II" <t>', sent)
+        queue.on_outgoing(0x01A, outgoing_action(MAGIC, SLEEP_ID))
+        queue.on_action(start_of(8, SLEEP_ID))
+        picked(queue, 12345)
+        assert.are.equal(SLEEP_COMMAND, queue.held().command)
+        queue.on_action(action(4, SLEEP_ID))
+        assert.is_nil(queue.held())
+      end)
+
+      it("is swallowed at OK on the same pick while the first is still unanswered", function()
+        local queue = world()
+        local _, sent = picked(queue, 12345)
+        assert.are.equal('input /ma "Sleep II" <t>', sent)
+        local kept, again = picked(queue, 12345)
+        assert.is_true(kept)
+        assert.is_nil(again)
+        assert.is_nil(queue.held())
+      end)
+
+      it("is swallowed at OK on the same pick where the first went on a recast nearly up", function()
+        local queue, env = world()
+        env.recast["Sleep II"] = 0.5
+        local _, sent = picked(queue, 12345)
+        assert.are.equal('input /ma "Sleep II" <t>', sent)
+        local kept, again = picked(queue, 12345)
+        assert.is_true(kept)
+        assert.is_nil(again)
+      end)
+
+      it("is held as ever at OK on another pick", function()
+        local queue, env = world()
+        cast_at_the_first_pick(queue, env)
+        env.words[54321] = "lastst"
+        picked(queue, 54321)
+        assert.are.equal(54321, queue.held().target)
+      end)
+    end)
+
+    describe("in debug", function()
+      it("says a repeat went nowhere, and what was left of the lock", function()
+        local queue, env = world({ mode = "debug" })
+        cast(queue)
+        env.now = env.now + 1
+        queue.press(LUNGE, LUNGE_COMMAND)
+        assert.is_not_nil(logged(env):find("swallowed Sudden Lunge, a repeat (lock 1.70s)", 1, true))
+      end)
+
+      it("says what was left of the recast, past the lock", function()
+        local queue, env = world({ mode = "debug" })
+        cast(queue)
+        env.now = env.now + 2.8
+        env.recast["Sudden Lunge"] = 0.26
+        queue.press(LUNGE, LUNGE_COMMAND)
+        assert.is_not_nil(logged(env):find("swallowed Sudden Lunge, a repeat (recast 0.26s)", 1, true))
+      end)
+
+      it("says a repeat kept through the cast was let go", function()
+        local queue, env = world({ mode = "debug" })
+        pressed(queue)
+        started(queue)
+        queue.press(LUNGE, LUNGE_COMMAND)
+        finished(queue)
+        assert.is_not_nil(logged(env):find("dropped Sudden Lunge: a repeat of what went", 1, true))
+      end)
+    end)
+  end)
+
   --[[ A cursor slot is judged at OK, when the command is really sent. The game
        puts a cursor command back through the outgoing text twice with a number
        where the token was: the arrow's first id at once, which raises it, and the

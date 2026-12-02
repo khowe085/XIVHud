@@ -55,6 +55,10 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
      rather than at the press. A held weaponskill or spell whose target has
      died since is dropped rather than sent at the corpse.
 
+     A mash sends its action once: another press of what the bar last sent
+     and the game took, at the same target, queues nothing until that action
+     could go again. See repeats.
+
      What is sent for a target names it by a word of the game's own - <t>,
      <lastst>, <p1> - and never by its id, which only GearSwap reads: see
      aimed. A press no word names the target of goes nowhere.
@@ -206,6 +210,8 @@ local KNOWN_MODES = { off = true, on = true, debug = true }
 
 -- What can be held: the bar types that are the game's own actions.
 local HELD_TYPES = { ma = true, ja = true, ws = true, pet = true, item = true, ra = true }
+-- The kind of packet each of them goes out as, and is answered by.
+local PACKET_KINDS = { ma = "spell", ja = "ability", ws = "weaponskill", pet = "ability", item = "item", ra = "ranged" }
 
 -- GearSwap's st_targs: the targets the player picks with a cursor.
 local CURSOR_TARGETS = { st = true, stpc = true, stal = true, stnpc = true, stpt = true }
@@ -390,6 +396,18 @@ local function new(deps)
   local held = nil
   -- The press that last went out, for as long as nothing has answered it.
   local going = nil
+  --[[ The bar's press that last reached the game - sent on its way, or let
+       through on a recast nearly up - with the id it was pinned to and when.
+       Its `state` is "awaited" while an answer to it is; "passed" once
+       another action's answer has come in its place with its own packet
+       still to be seen, which GearSwap may yet send (see on_outgoing); and
+       nil once it is answered, refused or given up. `left_until` is how
+       long that answer is due for, from when its packet was seen leaving. ]]
+  local last = nil
+  --[[ That press once the game took it: its record and target, when its cast
+       started (nil for an action with no start), and when its own lock ends
+       (nil while it casts). See repeats. ]]
+  local flown = nil
   -- A cursor this opened, waiting for OK.
   local cursor = nil
   -- A cursor's pick that no word named at OK, waiting a frame for one.
@@ -500,18 +518,22 @@ local function new(deps)
     return running(sent_until) or running(waited) or running(lock_until)
   end
 
-  --- A press or a release on its way out. Nothing says how soon `outgoing
-  --- chunk` fires after one, and a second press inside that gap must not go
-  --- straight out too.
-  local function leaving(record)
+  --- A press or a release on its way out, with the id it is pinned to.
+  --- Nothing says how soon `outgoing chunk` fires after one, and a second
+  --- press inside that gap must not go straight out too.
+  local function leaving(record, target)
     bar_sent_at = now()
     sent_until, sent_left, sent_spell, going = bar_sent_at + LEAVE_BACKSTOP, false, nil, record
     sent_target = nil
+    last = { record = record, target = target, at = bar_sent_at, state = "awaited" }
   end
 
   local function answered()
     sent_until, going, sent_target = nil, nil, nil
     sent_ours = false
+    if last ~= nil then
+      last.state = nil
+    end
   end
 
   -- A send has been seen leaving the client and nothing has answered it yet.
@@ -606,18 +628,99 @@ local function new(deps)
     return ("the target died (%d fell %.2fs ago)"):format(target, ago)
   end
 
+  -- Whether a press is of the action `sent` was, at the same target: the
+  -- word it was typed with, and the id that word was pinned to.
+  local function same_press(sent, record, target)
+    local first = sent.record
+    return first.type == record.type
+      and first.action == record.action
+      and first.target == record.target
+      and sent.target == target
+  end
+
   --[[ A mash. Held, a second tap would spend a weaponskill's TP or an item
        again, since neither has a recast to stop it. Sent, it could only be
        refused, and GearSwap takes that refusal for the end of the cast and
-       swaps out of the midcast set. So it goes nowhere. Asked only while the
-       first is unanswered: the same action pressed again once it is on its way
-       is an ordinary press. ]]
-  local function already_going(record)
-    return running(sent_until)
-      and going ~= nil
-      and going.type == record.type
-      and going.action == record.action
-      and going.target == record.target
+       swaps out of the midcast set. So it goes nowhere, for as long as the
+       bar's last press is on its way: while its send is unanswered or its
+       packet's answer is due, and for LEAVE_BACKSTOP after one let through
+       on a recast nearly up, on which no wait runs until its packet is
+       seen. No longer than that: GearSwap cancels a press it will not send
+       with no packet at all - Kevin's drops an ability more than 0.5s from
+       ready - and the taps after it must not wait on a send that is not
+       coming. Once the game has taken the press, see repeats. ]]
+  local function already_going(record, target)
+    if last == nil or last.state ~= "awaited" or not same_press(last, record, target) then
+      return false
+    end
+    if running(last.left_until) or (going == last.record and running(sent_until)) then
+      return true
+    end
+    return now() - last.at < LEAVE_BACKSTOP
+  end
+
+  --[[ Whether a packet of `kind` naming `id` is of the bar's last press: of
+       its kind, and of its name where the id has one. GearSwap may put
+       another action in a press's place - a buff for a weaponskill, a lower
+       tier for a spell - and that is not the press. ]]
+  local function of_last(kind, id)
+    if last == nil or PACKET_KINDS[last.record.type] ~= kind then
+      return false
+    end
+    local name = id ~= nil and deps.name_of(kind, id) or nil
+    return type(name) ~= "string" or name:lower() == tostring(last.record.action):lower()
+  end
+
+  --[[ The bar's last press, where a start or a finish of `kind` naming `id`
+       answers it, or nil. It is still awaited, and its packet's answer is
+       due, or it went less than OWN_SECONDS ago. ]]
+  local function answers_last(kind, id)
+    if not of_last(kind, id) or last.state ~= "awaited" then
+      return nil
+    end
+    if not running(last.left_until) and now() - last.at >= OWN_SECONDS then
+      return nil
+    end
+    return last
+  end
+
+  -- Whether the start still open is the one the bar's last press began.
+  local function flying()
+    return flown ~= nil and flown.started ~= nil and flown.started == acting_at
+  end
+
+  --[[ A mash is meant to send its action once (Kevin, 2026-12-01). Sudden
+       Lunge, tapped on through its cast, was held and cast again as its
+       recast came up 0.35s after the lock, and under Sekkanoki one tap of
+       Entropy 0.06s after its start spent the TP its Cross Reaper was to
+       have. So another press of what the bar last sent and the game took, at
+       the same target, queues nothing until that action could go again:
+       through its own lock, and through the RECAST_GRACE after it for as
+       long as its recast runs, where it would have been waited on, gone as
+       it was, or been sent to be refused. A press made after that goes, so
+       a mash kept up still sends it again, a tap later than a held press
+       would have.
+
+       Answers whether this is such a press, and what it would have waited
+       on - or nothing more while the cast still runs. Nothing says a cast
+       will finish, and one cut short is to go again as it always has, so a
+       press made during it is held until it does: see landed. ]]
+  local function repeats(record, target)
+    if flown == nil or not same_press(flown, record, target) then
+      return false
+    end
+    if flown.lock_until == nil then
+      return true
+    end
+    local clock = now()
+    if clock < flown.lock_until then
+      return true, ("lock %.2fs"):format(flown.lock_until - clock)
+    end
+    local recast = deps.recast_left(record)
+    if recast > 0 and clock < flown.lock_until + RECAST_GRACE then
+      return true, ("recast %.2fs"):format(recast)
+    end
+    return false
   end
 
   --[[ A status in that list no weaponskill goes under: its id and its name.
@@ -715,8 +818,14 @@ local function new(deps)
     return recast > lock_left() + RECAST_GRACE
   end
 
-  local function not_held_on_recast(name, record)
+  --[[ A press let through to the game on its recast. One the game takes,
+       its recast being nearly up, is the bar's last press all the same,
+       though no wait begins on it until its packet is seen leaving. ]]
+  local function not_held_on_recast(name, record, target, taken)
     note(("not held: %s on recast %.2fs, lock %.2fs"):format(name, deps.recast_left(record), lock_left()))
+    if taken then
+      last = { record = record, target = target, at = now(), state = "awaited" }
+    end
   end
 
   --[[ Busy, or holding a press whose recast runs past the lock. Read as idle
@@ -747,10 +856,15 @@ local function new(deps)
        NEAR_READY of ready, which the game takes. Neither counts as a send
        until its packet is seen leaving, the first being one that may never
        leave. Between the two, with nothing engaged, a press is held for its
-       recast as one in a lock is: see free_to_go. ]]
+       recast as one in a lock is: see free_to_go. The second answer is
+       whether it is the one the game takes. ]]
   local function on_recast(record)
     local recast = deps.recast_left(record)
-    return outlasts_lock(recast) or (recast > 0 and recast <= NEAR_READY and not engaged())
+    if outlasts_lock(recast) then
+      return true, false
+    end
+    local near = recast > 0 and recast <= NEAR_READY and not engaged()
+    return near, near
   end
 
   --[[ Whether the spell tier walk passes a tier by for its recast: one
@@ -788,6 +902,7 @@ local function new(deps)
 
   local function forget()
     held, cursor, picked = nil, nil, nil
+    flown = nil
     answered()
     ended()
     lock_until, finished_at, interrupt_lock = nil, nil, false
@@ -799,11 +914,18 @@ local function new(deps)
     end
   end
 
-  -- `command` is the press as it was typed, and `target` the id it was pinned
-  -- to, where it was pinned to one: see aimed.
-  local function hold(name, record, command, target)
+  --[[ `command` is the press as it was typed, and `target` the id it was
+       pinned to, where it was pinned to one: see aimed. `again` marks a
+       repeat of a cast still running, held only for as long as that cast may
+       be cut short - and so never in the place of a press held for its own
+       sake, which the cast's finish would otherwise lose with it. ]]
+  local function hold(name, record, command, target, again)
+    if again and held ~= nil and not held.again then
+      note(("swallowed %s, a repeat (%s is held)"):format(name, held.name))
+      return
+    end
     note("hold " .. name .. (held ~= nil and ", replacing " .. held.name or ""))
-    held = { name = name, record = record, command = command, target = target, at = now() }
+    held = { name = name, record = record, command = command, target = target, at = now(), again = again or nil }
   end
 
   --- What is held, or nil. Introspection.
@@ -817,6 +939,49 @@ local function new(deps)
       note("dropped " .. held.name .. ": " .. reason)
       held = nil
     end
+  end
+
+  --[[ The game has taken the bar's last press, at `started` where it has a
+       start. A press of it held by now is a repeat of what this begins: one
+       is, where GearSwap put a buff in a weaponskill's place and a tap was
+       held in that buff's lock. ]]
+  local function taken_off(pressed, started)
+    flown = { record = pressed.record, target = pressed.target, started = started }
+    if held ~= nil and same_press(flown, held.record, held.target) then
+      held.again = true
+    end
+  end
+
+  -- The bar's last press has finished: a repeat is swallowed in the lock that
+  -- begins here, and one held through the cast has nothing left to wait for.
+  local function landed(until_at)
+    flown.lock_until = until_at
+    if held ~= nil and held.again then
+      self.drop("a repeat of what went")
+    end
+  end
+
+  -- It did not finish - cut short, out of reach, or over unseen - so nothing
+  -- lets go of a press held as a repeat of it, which goes as any held press.
+  local function grounded()
+    flown = nil
+  end
+
+  --[[ Says a press that goes nowhere for being another of the bar's last:
+       a repeat of what the game took, or one of what is still on its way.
+       Answers whether it was, and whether it is a repeat all the same, to
+       be held as one: see repeats. ]]
+  local function swallowed_again(name, record, target)
+    local again, waited = repeats(record, target)
+    if waited ~= nil then
+      note(("swallowed %s, a repeat (%s)"):format(name, waited))
+      return true, again
+    end
+    if already_going(record, target) then
+      note("swallowed " .. name .. ", already going")
+      return true, again
+    end
+    return false, again
   end
 
   --- A moment that ended everything: the lock goes with what is held.
@@ -850,7 +1015,7 @@ local function new(deps)
   --[[ Sends a press on its way where it is free to go, and answers whether
        it was. What was held gives way to a press that goes: the lock can run
        out between two frames, with the release still owed. ]]
-  local function goes_now(name, record)
+  local function goes_now(name, record, target)
     local free, aside_now = free_to_go(record)
     if not free then
       return false
@@ -859,7 +1024,7 @@ local function new(deps)
       note("not held: " .. name .. ", standing aside")
     end
     self.drop("replaced by " .. name)
-    leaving(record)
+    leaving(record, target)
     return true
   end
 
@@ -958,13 +1123,18 @@ local function new(deps)
       note("swallowed " .. name .. ", " .. stop)
       return true
     end
+    local swallowed, again = swallowed_again(name, record, target)
+    if swallowed then
+      return true
+    end
     -- Asked first because it is no send until its packet is seen: a GearSwap
     -- filter may well cancel it, and nothing that follows should wait on that.
-    if on_recast(record) then
-      not_held_on_recast(name, record)
+    local refused, taken = on_recast(record)
+    if refused then
+      not_held_on_recast(name, record, target, taken)
       return false
     end
-    if goes_now(name, record) then
+    if goes_now(name, record, target) then
       return false
     end
     local blocked = deps.blocked()
@@ -972,15 +1142,11 @@ local function new(deps)
       note("not held: " .. name .. ", " .. blocked)
       return false
     end
-    if already_going(record) then
-      note("swallowed " .. name .. ", already going")
-      return true
-    end
     if not holdable then
       note("not held: " .. name .. ", <" .. record.target .. "> cannot be pinned")
       return false
     end
-    hold(name, record, command, target)
+    hold(name, record, command, target, again)
     return true
   end
 
@@ -1113,9 +1279,13 @@ local function new(deps)
       note("swallowed " .. name .. ", " .. stop)
       return nil
     end
-    local refused = on_recast(record)
+    local swallowed, again = swallowed_again(name, record, target)
+    if swallowed then
+      return nil
+    end
+    local refused, taken = on_recast(record)
     if not refused and not free_to_go(record) then
-      hold(name, record, command, target)
+      hold(name, record, command, target, again)
       return nil
     end
     local sent = aimed(name, record, command, target)
@@ -1124,10 +1294,10 @@ local function new(deps)
       return nil
     end
     if refused then
-      not_held_on_recast(name, record)
+      not_held_on_recast(name, record, target, taken)
       bar_sent_at = now()
     else
-      goes_now(name, record)
+      goes_now(name, record, target)
     end
     return sent
   end
@@ -1234,8 +1404,26 @@ local function new(deps)
       aside = false
       note("no longer standing aside: the bar's own went")
     end
+    local starting = started ~= nil and act.param ~= INTERRUPT_PARAM
+    -- Asked before the answer forgets it: whether this is the bar's last press.
+    local pressed = nil
+    if starting then
+      pressed = answers_last(started, first_action(act).param)
+    elseif finished ~= nil then
+      pressed = answers_last(finished, act.param)
+    end
+    --[[ Another action's start or finish is no answer to the press. Where
+         its own packet has left, that answer is still due; where it has
+         not, the press is passed over, and its own send may yet come. ]]
+    local stays = nil
+    if pressed == nil and (starting or finished ~= nil) and last ~= nil and last.state == "awaited" then
+      stays = running(last.left_until) and "awaited" or "passed"
+    end
     answered()
-    if started ~= nil and act.param ~= INTERRUPT_PARAM then
+    if stays ~= nil then
+      last.state = stays
+    end
+    if starting then
       note("start " .. started .. since_finish())
       local at = now()
       local id = first_action(act).param
@@ -1248,8 +1436,23 @@ local function new(deps)
       acting_id = id
       acting_target = first_target(act)
       lock_until, interrupt_lock = nil, false
+      -- Any start says the last cast of the bar's own is over, however it ended.
+      if flown ~= nil and flown.lock_until == nil then
+        grounded()
+      end
+      if pressed ~= nil then
+        taken_off(pressed, at)
+      end
       return
     end
+    --[[ Asked before that start is forgotten: whether the open start is the
+         one the bar's last press began, and whether this is that cast's own
+         end. A start whose finish never came stays open for one, and neither
+         an ability's finish, which has no start of its own, nor the finish
+         of another spell is it. ]]
+    local began = flying()
+    local same_spell = finished ~= "spell" or acting_id == nil or act.param == acting_id
+    local own = began and (ends_weaponskill or ((finished or started) == acting_kind and same_spell))
     local lock
     if ends_weaponskill then
       lock = self.lock("weaponskill")
@@ -1271,6 +1474,19 @@ local function new(deps)
     finished_at = now()
     lock_until = finished_at + lock
     interrupt_lock = finished == nil
+    local went = finished ~= nil and not ends_weaponskill
+    if own and went then
+      landed(lock_until)
+    elseif own or (began and flown.lock_until == nil) then
+      -- Cut short, out of reach, or closed while it cast by a finish that is
+      -- not its own: the cast is over either way.
+      grounded()
+    end
+    if not own and pressed ~= nil and went then
+      -- One with no start to it: an ability, or a spell whose start lag lost.
+      taken_off(pressed, nil)
+      landed(lock_until)
+    end
   end
 
   --- A raw 0x029. A refusal ends the wait for an answer and nothing else: if
@@ -1429,6 +1645,17 @@ local function new(deps)
     sent_until, sent_left = now() + wait, true
     sent_spell = kind == "spell" and action ~= 0 and action or nil
     sent_target = kind == "weaponskill" and u32(data, TARGET_OFFSET) or nil
+    --[[ The bar's last press seen leaving: its answer is its own for as long
+         as this one is waited on. By its own send, or by GearSwap's a moment
+         after. Kevin's puts a buff in a weaponskill's place and sends the
+         weaponskill itself a second later (see OWN_SECONDS) - before the
+         buff's finish has come, or after it has passed the press over - and
+         its lock on other weaponskill presses ends with that weaponskill, so
+         a tap held through it would go again. ]]
+    local own = of_last(kind, action ~= 0 and action or nil) and last.state ~= nil
+    if own and now() - last.at < OWN_SECONDS then
+      last.state, last.left_until = "awaited", sent_until
+    end
   end
 
   --[[ A weaponskill whose target has died gets nothing more. Sent as the mob
@@ -1456,6 +1683,9 @@ local function new(deps)
     if acting_kind == "weaponskill" and running(acting_until) and dead(acting_target) then
       local lock = self.lock("weaponskill")
       finished_at = math.max(fallen[acting_target], acting_at + WEAPONSKILL_BEAT)
+      if flying() then
+        grounded()
+      end
       ended()
       lock_until, interrupt_lock = finished_at + lock, false
       note(("the target died, no finish to come, lock %.2fs"):format(lock))
@@ -1476,6 +1706,9 @@ local function new(deps)
     end
     if open_until ~= nil and clock >= open_until then
       local waiting = acting_until ~= nil
+      if flying() then
+        grounded()
+      end
       ended()
       if waiting then
         note("no finish for the last start")
@@ -1488,6 +1721,10 @@ local function new(deps)
       note(("no finish yet for the last start, lock %.2fs%s"):format(lock, went_by))
       finished_at, acting_until = acting_until, nil
       lock_until, interrupt_lock = finished_at + lock, false
+      -- The wait's end is taken for the finish, here as everywhere.
+      if flying() then
+        landed(lock_until)
+      end
     end
     if lock_until ~= nil and clock >= lock_until then
       lock_until = nil
@@ -1583,7 +1820,7 @@ local function new(deps)
     local release = held
     held = nil
     note(("release %s after %.2fs"):format(release.name, now() - release.at))
-    leaving(release.record)
+    leaving(release.record, release.target)
     return sent
   end
 

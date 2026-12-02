@@ -325,9 +325,19 @@ off, every press goes at once and the game decides.
 - **One press.** Only one press is held, across both bars, and a newer one
   replaces it. A held press is sent once, and not again if the game refuses
   it. Nothing is said in chat when a press is held or dropped.
-- **Pressing again.** While the game has yet to answer a press, pressing the
-  same action at the same target again does nothing, so mashing a slot cannot
-  spend a weaponskill or an item twice.
+- **Pressing again.** Extra taps of a slot are not queued: tap it a few times
+  and its action goes once. Pressing the same action at the same target again
+  does nothing while the game has yet to answer the first press, while that
+  action still has you locked out, and while its recast is still running in
+  the two seconds after that. A tap made once it is ready sends it again, so
+  if you keep tapping, a spell or a weaponskill repeats as it comes ready. A
+  tap made during a cast is kept only in case that cast is interrupted, when
+  the spell goes again by itself, and never in the place of another press
+  already held. The same action at another target is queued as any press is.
+  A slot set to step down a tier (`tier=auto`) still does: tapped while its
+  spell is on recast, it casts the next tier down. An action with charges (a
+  stratagem, Quick Draw, Ready) can still go twice if you keep tapping for
+  more than half a second after it.
 - **Recasts.** A held press waits on its own recast for two seconds at most: a
   spell, job ability or pet command whose recast ends within two seconds of when
   you could act is held until it ends, and one further off is dropped. A press

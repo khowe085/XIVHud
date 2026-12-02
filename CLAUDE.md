@@ -591,8 +591,72 @@ its release - spells number their recasts apart, and a spell on one of those
 numbers is an ordinary recast; a second press of an action still unanswered is
 swallowed, since held it would spend a weaponskill's TP or an item again and
 sent it could only be refused, which GearSwap takes for the end of the cast
-(mashing one through the lock, once it has started, still uses it again); and a
-dropped press says nothing outside `debug`. **A weaponskill under 1000 TP goes
+(once the game has taken the first, the mash rule below holds; a press let through
+0.7s or less from ready, on which no wait runs until its packet is seen, counts as
+unanswered for the 0.6s a press has to be seen leaving, and no longer, since GearSwap
+cancels with no packet a press it will not send - Kevin's drops an ability more than
+0.5s from ready; and a cursor's OK is judged the same way); and a
+dropped press says nothing outside `debug`. **A mash sends its action once**
+(Kevin, 2026-12-01: "Never queue it"). Until then a press of the action the bar had
+just sent was an ordinary press once that action had started: held, and released
+when the lock cleared, or when a recast up to two seconds past it did. Sudden Lunge,
+tapped 24 times over 4.3s, was cast again as its recast came up 0.35s after its
+lock (2026-11-30), and under Sekkanoki one tap of Entropy 0.06s after its start went
+again 2.4s after the finish and took the TP Cross Reaper was pressed for
+(2026-11-29). So another press of what the bar last sent and the game took, at the
+same target, queues nothing while that action is in its own lock, nor for the two
+seconds after the lock while its recast still runs, where it was waited on, went
+as it was 0.7s or less from ready, or was sent to be refused; `debug` says
+`swallowed <name>, a repeat (lock <n>s)` or `(recast <n>s)`. A press made once the
+action could go again goes, so a
+mash kept up still chains - Thundaga 31 times off an unbroken mash on 2026-11-28,
+Savage Blade mashed until its TP is back - a tap later than the held press would
+have gone, the taps of a mash coming 0.1 to 0.3s apart. A press made during the
+cast is still held, since nothing says a cast will finish and one cut short is to
+go again as it always has, and it is let go when the cast finishes (`dropped <name>:
+a repeat of what went`) or when a finish that never came is counted; an interrupt,
+and a weaponskill that started and could not land, leave it a press like any other.
+It is never held in the place of a press held for its own sake, which the cast's
+finish would lose with it (`swallowed <name>, a repeat (<other> is held)`).
+"The same target" is the id the press was pinned to, so `<t>` moved to another mob
+and a cursor's other pick (Shell V on target after target) are held as ever, as is
+another action. It is the bar's own press alone - sent on its way, released from a
+hold, or let through on a recast nearly up - and a start or a finish is taken for it
+only where it is of the press's kind and, where the resources name the id, of its
+name: GearSwap's buff in a weaponskill's place and its lower tier for a spell are
+not the press, and a macro's cast is nobody's. A packet of the press's own kind and
+name that leaves within two seconds of it is the press going out, though, whoever
+sent it, unless the game has answered or refused the press by then: Kevin's
+GearSwap answers a weaponskill with Berserk in its place and sends
+the weaponskill itself 1.1s later, before the buff's finish has come or after it has
+passed the press over (the finish came 0.69 to 1.20s after the buff left), and its
+lock on other weaponskill presses ends with that weaponskill (`user_aftercast` in
+his User-Globals.lua), so a tap held through it would have gone again. A tap in the
+buff's own lock is held as any press is, nothing saying the weaponskill will come,
+and becomes a repeat when that weaponskill starts: a press of the action held as its
+cast begins is let go at its finish like one made during it. A tap made in a cast of
+GearSwap's own that took the press's place is held as ever, being how that press
+goes after all - from the game's refusal of the press, where the press's own packet
+had left as well, and until then it is still on its way. A press sent to be refused
+on a recast far off is not the bar's last. A slot whose binding says `tier=auto`
+still steps down through a mash, as it did before: the walk is asked first, and the
+tier that stands in is another action, so Fire V mashed through its lock is followed
+by Fire IV. **Open, Kevin's call**: whether a mash of such a slot should cast once
+too. Kevin turned down two other shapes: holding a repeat made in the last 0.5s
+before the action is ready, FFXIV's own window (47 of 553 weaponskill
+mashes in that log ended inside it, and would still have fired twice with TP in
+hand), and a flag on the binding. **What it does not stop** (Kevin: "Leave it"): a
+mash still going when the action is ready sends it again (that Sudden Lunge was
+ready 4.4s after its first tap, and the taps ran on to 6.6s), and a family with charges
+reads as no recast, so a mash of a stratagem or a Quick Draw shot that outlasts the
+0.5s ability lock spends a second charge. Nor does it know a refusal's action: one of
+GearSwap's own, refused while the bar's press is on its way, ends that press's wait,
+and a mash through its cast is held and released as it was. **Open, Kevin's call**
+with the `tier=auto` slot: the hold of a press made during the cast, for a cast cut
+short, is the old behaviour kept and was not asked of him in so many words. The cost,
+accepted: a single tap made in
+the lock to queue the same action again is lost, about six in that log. **Unverified
+in a live client** (row 59 of the plan). **A weaponskill under 1000 TP goes
 nowhere** (Kevin, 2026-10-31): pressed, free or busy, nothing is sent, not even to
 be refused, and what is held stays; a cursor's is judged the same way at OK; held,
 it is dropped at the release, since the TP only reads as spent by then. No packet
