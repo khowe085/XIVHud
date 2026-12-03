@@ -1019,7 +1019,7 @@ runs on `7f166fb` (2026-11-19 and 11-21), and Kevin died with a cure and a Sangu
 Blade held. GearSwap holds its own casts back for a command it has SEEN
 (`default_precast`: 2.75s for a weaponskill), and a held press is one it never sees. So
 from any action packet the bar did not send, until one of the bar's own is accepted or
-nothing is busy, a press - or a cursor's OK - made in the LAST SECOND of a lock, with no
+nothing is busy, a press made in the LAST SECOND of a lock, with no
 cast running and nothing unanswered, is not held: it goes as pressed, as before the
 queue, in place of whatever was held. The lock refuses it, GearSwap sees it, and a mash
 gets in after ONE automatic cast. Everything sooner is held as ever, both Kevin's calls. A
@@ -1039,12 +1039,28 @@ into one were refused twice, started once and once drew no answer at all, on an 
 Rabblerouser in Sheol C (2026-11-26): 2s waiting on it, then GearSwap, waiting on it too,
 dropped the next press and cast its own Nat. Meditation, and Kevin mashed from 1000 TP to
 the cap before Expiacion went. Every send after +2.23 into an interrupt's lock has been
-accepted, and the lock's end is +2.7. A packet is the bar's own when it leaves within two
+accepted, and the lock's end is +2.7. **Nor is a cursor's OK ever let go in that last
+second, whatever the lock** (Kevin,
+2026-12-03: "Hold cursor OKs"): its cast is held to the lock's end, as any OK made in a
+lock is, whatever its kind. It was let go as a press is until then, and a pick is no mash.
+A press let go is refused and seen, and a mash's next tap comes 0.2s on; a pick's next is
+a second cursor, 2 to 3s by hand. Of eleven let go over two runs eight were refused, all
+six of 2026-12-02 among them (below), each after a spell Kevin had cast from the game's
+menu. GearSwap cancels a menu cast's line and sends the packet itself, as it does its own
+casts, so nothing at the packet tells the two apart, and standing aside for the one and
+not the other was not to be had; told by when they leave instead - his left with nothing
+locked, GearSwap's just ahead of a lock's end - an automatic cast begun from idle would
+stand nothing aside, and a mash would get in after two of them. **The cost**, his to take:
+while GearSwap casts on its own, a pick OK'd in a lock's last second has no early send to
+be seen by, and can wait behind each automatic cast, about 3.5s apiece, as one OK'd sooner
+in the lock always could. **Unverified in a live client** (row 61 of the plan). A packet
+is the bar's own when it leaves within two
 seconds of the bar sending anything - a press it let through, a release, an OK's cast -
 which is what keeps that
 second send from counting (1.08 to 1.12s after the ability left, 69 of 69). **What it
 costs**, accepted: a SINGLE press made in that second is refused and lost where it was
-held, a cursor's OK included, and after an ability or an item, whose lock is a second
+held (a cursor's OK was too, until 2026-12-03), and after an ability or an item, whose
+lock is a second
 or less, that second is the whole lock; a macro's packet, or another addon's, stands
 the bar aside as much as GearSwap's, so the last second of the lock after one no longer
 queues; the first automatic cast always gets in, and so does one within two seconds of
@@ -1066,8 +1082,9 @@ sight; one behind a job ability GearSwap sent 0.18s before it) and one lost its 
 single press was thrown away for it. In the run of 2026-11-25 two were: a Sleepga OK'd 2.03
 and 2.12s after a Stonega cast from outside the bar was refused both times, where three sent
 2.18 to 2.43s after went. In the run of 2026-12-02 six more were, and none went: Silence five
-times and Break once, each OK'd 1.75 to 2.40s after a Fire cast from outside the bar, refused
-("Unable to cast spells at this time.") and cast on a second cursor 2.0 to 2.9s later. Of
+times and Break once, each OK'd 1.75 to 2.40s after a Fire cast from the game's menu, refused
+("Unable to cast spells at this time.") and cast on a second cursor 2.0 to 2.9s later, which
+is what had a cursor's OK held again (above). Of
 eleven weaponskills let go in that run five started, three were refused by the lock (sent 1.83
 to 2.14s after the last finish), one for sight, one lost its target and one was answered by
 GearSwap's buff. And it does not reach an alternation: in the run of 2026-11-25 three Cure IVs

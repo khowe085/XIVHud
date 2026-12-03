@@ -5113,17 +5113,74 @@ describe("the action queue", function()
       assert.is_nil(queue.held())
     end)
 
-    it("sends a cursor's cast at OK in that lock", function()
-      local queue, env = world()
-      queue.press(spell("Shell V", "stpc"), 'input /ma "Shell V" <stpc>')
-      queue.on_text("/ta <stpc>")
-      queue.on_text("/ta 777")
-      outside_cast(queue)
-      env.now = env.now + 2
-      local swallowed, send = queue.on_text("/ta 12345")
-      assert.is_true(swallowed)
-      assert.are.equal('input /ma "Shell V" <t>', send)
-      assert.is_nil(queue.held())
+    --[[ Kevin, 2026-12-03: "Hold cursor OKs". A press let go here is refused
+         and seen, which suits a mash, its next tap coming 0.2s on. A pick's
+         next is a second cursor, 2 to 3s by hand: Silence five times and
+         Break once, each OK'd 1.75 to 2.40s after a Fire cast from the menu,
+         were all refused (his log, 2026-12-02). ]]
+    describe("at a cursor's OK", function()
+      local SHELL = spell("Shell V", "stpc")
+      local SHELL_TYPED = 'input /ma "Shell V" <stpc>'
+
+      -- A cursor slot pressed, its arrow up, and then an outside cast: an OK
+      -- at 12345 two seconds into the lock after it.
+      local function ok_in_the_last_second(queue, env, record, typed)
+        queue.press(record, typed)
+        queue.on_text("/ta <" .. record.target .. ">")
+        queue.on_text("/ta 777")
+        outside_cast(queue)
+        env.now = env.now + 2
+        return queue.on_text("/ta 12345")
+      end
+
+      it("holds the cast in that lock's last second, and sends it at the lock's end", function()
+        local queue, env = world()
+        local swallowed, send = ok_in_the_last_second(queue, env, SHELL, SHELL_TYPED)
+        assert.is_true(swallowed)
+        assert.is_nil(send)
+        assert.are.equal(SHELL_TYPED, queue.held().command)
+        env.now = env.now + 0.69
+        assert.is_nil(queue.step())
+        env.now = env.now + 0.02
+        assert.are.equal('input /ma "Shell V" <t>', queue.step())
+      end)
+
+      it("holds a pick no word named at OK, judged a frame later", function()
+        local queue, env = world()
+        queue.press(SHELL, SHELL_TYPED)
+        queue.on_text("/ta <stpc>")
+        queue.on_text("/ta 777")
+        outside_cast(queue)
+        env.now = env.now + 2
+        local swallowed, send = queue.on_text("/ta 23456")
+        assert.is_true(swallowed)
+        assert.is_nil(send)
+        env.words[23456] = "lastst"
+        assert.is_nil(queue.step())
+        assert.are.equal(SHELL_TYPED, queue.held().command)
+        env.now = env.now + 0.71
+        assert.are.equal('input /ma "Shell V" <lastst>', queue.step())
+      end)
+
+      it("holds a weaponskill picked there as it holds a spell", function()
+        local queue, env = world()
+        env.player.vitals = { tp = 1000 }
+        local blade = { type = "ws", action = "Savage Blade", target = "stnpc" }
+        local typed = 'input /ws "Savage Blade" <stnpc>'
+        local swallowed, send = ok_in_the_last_second(queue, env, blade, typed)
+        assert.is_true(swallowed)
+        assert.is_nil(send)
+        assert.are.equal(typed, queue.held().command)
+      end)
+
+      it("still sends a plain press made in that second, in the held pick's place", function()
+        local queue, env = world()
+        ok_in_the_last_second(queue, env, SHELL, SHELL_TYPED)
+        env.player.vitals = { tp = 1000 }
+        env.now = env.now + 0.2
+        assert.is_false(queue.press(BLADE, BLADE_COMMAND))
+        assert.is_nil(queue.held())
+      end)
     end)
 
     --[[ Kevin's Agon Rabblerouser, 2026-11-26: GearSwap's own Nat. Meditation
@@ -5386,7 +5443,7 @@ describe("the action queue", function()
       assert.is_not_nil(logged(env):find("no longer standing aside: the bar's own went", 1, true))
     end)
 
-    it("says in debug that a cursor's cast went at OK for it", function()
+    it("says in debug that a cursor's cast was held at OK, and nothing of letting it go", function()
       local queue, env = world({ mode = "debug" })
       queue.press(spell("Shell V", "stpc"), 'input /ma "Shell V" <stpc>')
       queue.on_text("/ta <stpc>")
@@ -5394,7 +5451,8 @@ describe("the action queue", function()
       outside_cast(queue)
       env.now = env.now + 2
       queue.on_text("/ta 12345")
-      assert.is_not_nil(logged(env):find("not held: Shell V, standing aside", 1, true))
+      assert.is_not_nil(logged(env):find("hold Shell V", 1, true))
+      assert.is_nil(logged(env):find("not held: Shell V, standing aside", 1, true))
     end)
 
     it("says it once for one stretch, however many packets leave", function()

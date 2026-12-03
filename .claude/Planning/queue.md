@@ -746,6 +746,7 @@ start bracket the true lock. Every line is in `debug.log`.
 | 58 | Copy a build, `//lua r xivhud` with the queue in `debug`, and do anything that writes a line; then start a fresh `debug.log` with the SHA line in it, without reloading, and do it again | `queue <clock>: loaded XIVHud <version> at <date> <time>, queue.lua <n> bytes` ahead of the first line, and again ahead of the first in the fresh file and nowhere else, the time the reload's and `<n>` equal to `git cat-file -s <commit>:src/lib/actionbar/queue.lua` for the commit copied | The build line (2026-11-28, per file). That a text-mode read gives git's size on Windows, and that the size at the end of a text-mode file reads true - if it does not, a build line comes ahead of every line. Unverified |
 | 59 | With the queue in `debug`: (a) tap Sudden Lunge, or any spell whose recast is up within two seconds of its lock, five or six times and stop; (b) with Sekkanoki up and 2000 TP or more, tap a weaponskill twice, then press another weaponskill; (c) keep a mash of Thundaga up through three casts; (d) tap a spell on through a cast that gets interrupted; (e) on a job with Berserk, Warcry or Aggressor ready and AutoWSBuff on, with TP for two weaponskills, mash one through GearSwap's buff | (a) One `out spell`: `hold <name>` for each tap in the cast, `dropped <name>: a repeat of what went` at its `finish spell`, then `swallowed <name>, a repeat (lock <n>s)` and `(recast <n>s)` lines and no `release <name>`. (b) The same for the weaponskill, no second `out weaponskill` of it, and the other weaponskill going at `lock over` with its TP. (c) Each cast after the first going on the first tap after `lock over`, within about 0.2s of it. (d) `release <name>` at the interrupt's `lock over`. (e) `out ability`, then `out weaponskill` about 1.1s on and one `start weaponskill`; `swallowed <name>, already going` for the taps after that `out weaponskill`, any tap held in the buff's lock `dropped ... a repeat of what went` at the finish, and no second `out weaponskill` of it | A mash sends its action once (2026-12-01). That a tap made after the action started queues no second use, that a mash kept up still chains, and that an interrupted cast still goes again. Seen on `f9fabbc` (2026-12-01, DRK/SAM): (b) nine Sekkanoki pairs of two different weaponskills, each once, the second 2.42 to 2.48s after the first's finish, two of them through taps of the first the build before would have sent again (23:59 Cross Reaper, 00:44 Origin); (d) a Stun cut short went again by itself (00:19:10); 160 taps `dropped ... a repeat of what went`, 73 `a repeat (lock ...)` and one `(recast ...)`. One Origin still went twice, on the tap 0.10s after its lock: row 60. Not in the run: (a), (c) and (e). Seen again on `f9fabbc` (2026-12-02, BLU/WAR then RDM): (a) Sudden Lunge tapped six and eleven times and cast once each time, with `hold` in the cast, `dropped ... a repeat of what went` at its finish and `a repeat (lock ...)` after it, no tap coming in the two seconds after the lock; (e) 18 buffs in a weaponskill's place, the weaponskill sent about 1.1s on each time and none used twice (three times a second `out weaponskill` followed, each after the first got no start, its target dying), a tap held behind the buff or in the weaponskill's cast `dropped ... a repeat of what went` ten times; 186 taps dropped at a finish in all. Still not seen: (c) |
 | 60 | With the queue in `debug`, Sekkanoki up and 2000 TP or more: (a) mash one weaponskill for four or five seconds without a pause; (b) stop for a second and press it once; (c) with TP for one weaponskill only, mash one until its TP is back, twice over; (d) out of range of a mob with TP in hand, mash a weaponskill while running in | (a) One `out weaponskill`: `swallowed <name>, a repeat (lock <n>s)` through the lock, then `swallowed <name>, a repeat (TP unspent)` for every tap after it, and the TP for the second still in hand. (b) That press goes: a second `out weaponskill` and its `start`. (c) No `TP unspent` line: `swallowed <name>, no TP` while it is short and an `out weaponskill` on the first tap with 1000 again. (d) An `out weaponskill` again and again as the taps come, about 0.6s apart or at each refusal, with no `TP unspent` line among them | A weaponskill's mash waits on its TP (2026-12-02). That a mash kept up past the lock no longer spends the TP Sekkanoki left, that a pause of half a second gives it back, that a mash waiting on its TP is not kept back, and that a mash into range is sent as before. Unverified |
+| 61 | With the queue in `debug`: cast a spell from the game's menu, then press a cursor slot and OK it 1.7 to 2.6s after that cast lands, inside the last second of its wait (an OK sooner is held on any build). Then the same with GearSwap's automatic casts on and one due | `OK <name> at <id>` and `hold <name>`, with no `not held: <name>, standing aside`; then `lock over`, `release <name> after <n>s` and an `out spell` that starts, on the one OK. With an automatic cast due: its `out` just ahead of the lock's end, and the release after that cast's own lock | A cursor's OK held where the bar stands aside (2026-12-03). That a pick OK'd in the last second after a menu cast goes at the lock's end, where six of six let go there were refused, and how long one waits behind GearSwap's own casts. Unverified |
 
 ## The finish backstop, bounded (Kevin, 2026-11-06)
 
@@ -3011,3 +3012,62 @@ It is a replay off the log's lines, the TP known only where a weaponskill's tap 
 swallowed for it, and it says nothing of the double the rule is for.
 
 In-client row 60. No spec that predates the change needed touching.
+
+## A cursor's OK is held where the bar stands aside (Kevin, 2026-12-03)
+
+From the run of 2026-12-02 on `f9fabbc` (above, and row 45). Standing aside let 17
+presses go in a lock's last second. Eleven were weaponskills, as it was built for. Six
+were a cursor's OK - Silence five times, Break once - each 1.75 to 2.40s after a Fire
+cast, 10 to 28s after the finish before it, and all six were refused ("Unable to cast
+spells at this time.") and cast on a second cursor 2.0 to 2.9s later. Held, each would
+have gone at the lock's end, 0.3 to 0.95s after its OK: nothing else left at that
+moment in any of the six. Of the 269 OKs in the run 108 were held and 136 went with
+nothing busy. With the two refused of five on 2026-11-25, eight of the eleven picks let
+go so far were refused.
+
+Kevin: the Fire casts were his, from the game's menu, for an encounter he will not give
+a bar slot to. And of the option to stand aside for GearSwap's casts and not a menu's:
+"Gearswap cancels and resends presses from the menu". It does: `triggers.lua` takes
+every action off `outgoing text`, a menu pick's line among them, blocks it and injects
+the packet itself (`flow.lua`), so the Fire the queue saw was GearSwap's packet, as one
+of its automatic casts is. The author had read GearSwap as blind to a menu cast, and was
+wrong.
+
+Decided, Kevin's: **"Hold cursor OKs"**. A pick is never let go for standing aside: its
+cast is held to the lock's end, as any OK made in a lock is, whatever its kind. A press
+let go is refused and seen, which suits a mash, its next tap coming 0.2s on; a pick's
+next is a second cursor.
+
+Offered beside it and not taken:
+
+- Leaving it, the Fire-then-Silence sequence costing a second cursor each time.
+- Telling a cast made by hand from GearSwap's by when it leaves - all six Fires left
+  with nothing locked, GearSwap's starving casts just ahead of a lock's end - and
+  standing aside for the second kind alone. An automatic cast begun from idle would
+  then stand nothing aside, and a weaponskill mash would get in after two automatic
+  casts and not one. The author's advice against it.
+
+Built, in `queue.lua`: `settle` holds a pick that `free_to_go` frees only for standing
+aside. A plain press in that second goes as before, and takes the held pick's place.
+
+What it costs, said before the decision: while GearSwap casts on its own, a pick OK'd in
+a lock's last second has no early send for GearSwap to see, and can wait behind each
+automatic cast, about 3.5s apiece (three Cure IVs, 2026-11-25), as one OK'd sooner in
+the lock always could. Before standing aside existed that ran to 17.6s for weaponskills
+(2026-11-19 and 11-21). In the run above one of 201 held presses waited behind an
+automatic cast: a Mighty Guard held in an interrupt's lock, 4.12s, behind a Cocoon
+GearSwap sent 0.10s ahead of that lock's end. (Kevin was first told seven had, on their
+length alone; the other six, held 2.9 to 3.4s, were pressed during a cast and waited for
+that cast and its lock.) Nothing else moves: interrupts' locks,
+recast waits, the tier walk, the mash and TP rules, dead targets and the word a pick
+goes under are judged before this or at the release, as they were.
+
+Two specs written with standing aside, on this branch (`2465632`), said a pick was sent
+there. They now say it is held and goes at the lock's end, and that debug writes the
+hold and nothing of letting it go. Three were added: a weaponskill's pick held as a
+spell's is, a plain press in that second still going in the held pick's place, and -
+from review, which was clean - a pick no word names at OK, judged a frame later, held
+too. Review's other notes were wording, taken, and a mark on the debug line for a pick
+held where it would have stood aside, not taken: nobody asked for one.
+
+In-client row 61.

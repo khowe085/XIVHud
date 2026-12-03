@@ -1327,8 +1327,9 @@ local function new(deps)
   end
 
   --[[ A cursor's pick, judged as the press it stands for would be, now that
-       its command is really sent. Answers what to send at once, or nil for
-       one that was swallowed, held, or dropped for want of a word. ]]
+       its command is really sent - but for standing aside, which lets no
+       pick go. Answers what to send at once, or nil for one that was
+       swallowed, held, or dropped for want of a word. ]]
   local function settle(open, target)
     local record, command = lower(open.record, open.command, target, "at OK")
     local name = record.action or record.type
@@ -1343,7 +1344,13 @@ local function new(deps)
       return nil
     end
     local refused, taken = on_recast(record)
-    if not refused and not free_to_go(record) then
+    --[[ A pick is never let go for standing aside (Kevin, 2026-12-03: "Hold
+         cursor OKs"). Let go, a press is refused and seen, which suits a
+         mash, its next tap coming 0.2s on. A pick's next is a second cursor,
+         2 to 3s by hand: six of six were refused there, each OK'd after a
+         cast from the menu (his log, 2026-12-02). ]]
+    local free, aside_now = free_to_go(record)
+    if not refused and (aside_now or not free) then
       hold(name, record, command, target, again)
       return nil
     end
