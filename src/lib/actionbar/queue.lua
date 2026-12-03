@@ -204,6 +204,11 @@ local OWN_SECONDS = 2
      for 5s, and sent sooner than this that second send would land in the lock
      too (Kevin, 2026-11-22). ]]
 local ASIDE_SECONDS = 1
+--[[ How far apart the taps of a mash come, at most. Of the gaps between two
+     taps of one action in Kevin's log of 2026-11-28 to 12-01, 13,364 were 0.1
+     to 0.3s and 314 more were under 0.5. A tap later than this after the
+     last is a press made on purpose. ]]
+local MASH_GAP = 0.5
 
 local MODES = { "off", "on", "debug" }
 local KNOWN_MODES = { off = true, on = true, debug = true }
@@ -406,8 +411,13 @@ local function new(deps)
   local last = nil
   --[[ That press once the game took it: its record and target, when its cast
        started (nil for an action with no start), and when its own lock ends
-       (nil while it casts). See repeats. ]]
+       (nil while it casts). `tp_free` says a repeat may go on the TP in hand
+       after it: that TP has been seen spent since, or the taps stopped
+       (count_tap). See repeats. ]]
   local flown = nil
+  -- The bar's last tap of a held kind, whatever came of it: what was tapped,
+  -- at whom and when. See count_tap.
+  local tapped = nil
   -- A cursor this opened, waiting for OK.
   local cursor = nil
   -- A cursor's pick that no word named at OK, waiting a frame for one.
@@ -701,6 +711,14 @@ local function new(deps)
        a mash kept up still sends it again, a tap later than a held press
        would have.
 
+       A weaponskill has no recast to wait on, only its TP. With the TP for
+       another in hand when the lock ends - Sekkanoki takes 1000 of 2000 - a
+       mash kept up through the lock sent Origin twice (Kevin's log,
+       2026-12-01 23:40). So a weaponskill's mash is not sent again on the
+       TP the first one left: not until that TP has been seen spent, as a
+       mash that waits on its TP sees it, or the taps stop for MASH_GAP
+       (Kevin, 2026-12-02). Either frees it: see count_tap.
+
        Answers whether this is such a press, and what it would have waited
        on - or nothing more while the cast still runs. Nothing says a cast
        will finish, and one cut short is to go again as it always has, so a
@@ -720,7 +738,46 @@ local function new(deps)
     if recast > 0 and clock < flown.lock_until + RECAST_GRACE then
       return true, ("recast %.2fs"):format(recast)
     end
+    if record.type == "ws" and not flown.tp_free then
+      return true, "TP unspent"
+    end
     return false
+  end
+
+  --[[ Counts a tap of the bar's - every one, whatever comes of it - and
+       takes what it shows of the TP the bar's last action left: whether
+       what is in hand after it is free to go on a repeat (`tp_free`, see
+       repeats).
+
+       A tap carries on a mash where the tap before it was of the same press
+       at the same target, less than MASH_GAP ago. One that carries on none,
+       made past that action's lock, says the taps stopped - whatever comes
+       of that press, so that where nothing does (out of range, a status)
+       the taps behind it are sent as they always were. One made inside the
+       lock says nothing: a mash from there on past the lock is the mash
+       this keeps back.
+
+       Otherwise the TP says: seen under what a weaponskill takes, what that
+       action left has been spent. Any tap reads it, the TP being the
+       player's, and one the client does not report is taken for spent, the
+       game having the last word. ]]
+  local function count_tap(record, target)
+    local clock = now()
+    local mashing = tapped ~= nil and same_press(tapped, record, target) and clock - tapped.at < MASH_GAP
+    tapped = { record = record, target = target, at = clock }
+    if flown == nil or flown.tp_free then
+      return
+    end
+    if not mashing and flown.lock_until ~= nil and clock >= flown.lock_until then
+      flown.tp_free = true
+      return
+    end
+    local player = deps.get_player()
+    local vitals = type(player) == "table" and type(player.vitals) == "table" and player.vitals or nil
+    local tp = vitals ~= nil and vitals.tp or nil
+    if type(tp) ~= "number" or tp < WEAPONSKILL_TP then
+      flown.tp_free = true
+    end
   end
 
   --[[ A status in that list no weaponskill goes under: its id and its name.
@@ -1118,6 +1175,7 @@ local function new(deps)
     if record.target ~= nil then
       holdable, target = deps.pin(command, record.target)
     end
+    count_tap(record, target)
     local stop = what_stops(record) or at_the_fallen(record, target)
     if stop ~= nil then
       note("swallowed " .. name .. ", " .. stop)
@@ -1274,6 +1332,7 @@ local function new(deps)
   local function settle(open, target)
     local record, command = lower(open.record, open.command, target, "at OK")
     local name = record.action or record.type
+    count_tap(record, target)
     local stop = what_stops(record) or at_the_fallen(record, target)
     if stop ~= nil then
       note("swallowed " .. name .. ", " .. stop)

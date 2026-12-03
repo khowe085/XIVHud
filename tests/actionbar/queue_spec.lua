@@ -1756,6 +1756,287 @@ describe("the action queue", function()
         queue.press(ENTROPY, ENTROPY_COMMAND)
         assert.are.equal(ENTROPY_COMMAND, queue.held().command)
       end)
+
+      --[[ Sekkanoki takes 1000 TP of 2000, so the TP for another is in hand
+           when the lock ends: Origin, tapped every 0.2s through its lock,
+           went again on the tap 0.1s after it (Kevin's log, 2026-12-01
+           23:40). A mash that waits on its TP taps through the drop, and that
+           is what tells the two apart. ]]
+      describe("mashed on past its lock", function()
+        -- Entropy sent and finished, then tapped every 0.2s for `seconds`
+        -- with `tp` in hand. Answers how many times it went again.
+        local function mashed_for(queue, env, seconds, tp)
+          env.player.vitals = { tp = 3000 }
+          assert.is_false(queue.press(ENTROPY, ENTROPY_COMMAND))
+          queue.on_outgoing(0x01A, outgoing_action(WEAPONSKILL, 42, 12345))
+          queue.on_action(weaponskill_at(12345))
+          queue.on_action(action(3, 42))
+          env.player.vitals = { tp = tp }
+          local finished_at, sent = env.now, 0
+          while env.now < finished_at + seconds do
+            env.now = env.now + 0.2
+            if not queue.press(ENTROPY, ENTROPY_COMMAND) then
+              sent = sent + 1
+            end
+            if queue.step() ~= nil then
+              sent = sent + 1
+            end
+          end
+          return sent
+        end
+
+        it("is not sent again on the TP the first one left, while the taps keep coming", function()
+          local queue, env = world()
+          assert.are.equal(0, mashed_for(queue, env, 4, 2000))
+          assert.is_nil(queue.held())
+        end)
+
+        it("is not sent again with exactly the TP for one more in hand", function()
+          local queue, env = world()
+          assert.are.equal(0, mashed_for(queue, env, 4, 1000))
+        end)
+
+        it("is sent again once half a second has gone by without a tap", function()
+          local queue, env = world()
+          assert.are.equal(0, mashed_for(queue, env, 3, 2000))
+          env.now = env.now + 0.51
+          assert.is_false(queue.press(ENTROPY, ENTROPY_COMMAND))
+        end)
+
+        it("is sent again by a mash that taps through the drop in its TP", function()
+          local queue, env = world()
+          assert.are.equal(0, mashed_for(queue, env, 3, 150))
+          env.player.vitals = { tp = 1000 }
+          env.now = env.now + 0.2
+          assert.is_false(queue.press(ENTROPY, ENTROPY_COMMAND))
+        end)
+
+        it("is sent again where a tap of another slot saw its TP spent", function()
+          local queue, env = world()
+          env.player.vitals = { tp = 3000 }
+          assert.is_false(queue.press(ENTROPY, ENTROPY_COMMAND))
+          queue.on_outgoing(0x01A, outgoing_action(WEAPONSKILL, 42, 12345))
+          queue.on_action(weaponskill_at(12345))
+          queue.on_action(action(3, 42))
+          -- A spell far off its recast, tapped in the lock with the TP down:
+          -- it goes out to be refused, and is a tap all the same.
+          env.player.vitals = { tp = 500 }
+          env.recast.Stone = 30
+          env.now = env.now + 1
+          assert.is_false(queue.press(spell("Stone"), command("Stone")))
+          env.player.vitals = { tp = 1000 }
+          local sent = 0
+          for _ = 1, 8 do
+            env.now = env.now + 0.2
+            if not queue.press(ENTROPY, ENTROPY_COMMAND) then
+              sent = sent + 1
+            end
+          end
+          assert.are.equal(1, sent)
+        end)
+
+        it("is not kept back where the client does not say what the TP is", function()
+          local queue, env = world()
+          assert.are.equal(0, mashed_for(queue, env, 2.2, 2000))
+          env.player.vitals = nil
+          env.now = env.now + 0.4
+          assert.is_false(queue.press(ENTROPY, ENTROPY_COMMAND))
+        end)
+
+        it("keeps no spell back: one mashed on past its lock is cast again, TP in hand", function()
+          local queue, env = world()
+          local stone, stone_id = spell("Stone"), 159
+          env.player.vitals = { tp = 3000 }
+          assert.is_false(queue.press(stone, command("Stone")))
+          queue.on_outgoing(0x01A, outgoing_action(MAGIC, stone_id))
+          queue.on_action(start_of(8, stone_id))
+          queue.on_action(action(4, stone_id))
+          local sent = 0
+          for _ = 1, 15 do
+            env.now = env.now + 0.2
+            if not queue.press(stone, command("Stone")) then
+              sent = sent + 1
+            end
+          end
+          assert.are.equal(1, sent)
+        end)
+
+        it("leaves another weaponskill pressed after it to go as ever", function()
+          local queue, env = world()
+          assert.are.equal(0, mashed_for(queue, env, 3, 2000))
+          env.now = env.now + 0.2
+          local reaper = { type = "ws", action = "Cross Reaper", target = "t" }
+          assert.is_false(queue.press(reaper, 'input /ws "Cross Reaper" <t>'))
+        end)
+
+        it("is a press of its own again once another slot has been tapped", function()
+          local queue, env = world()
+          assert.are.equal(0, mashed_for(queue, env, 3, 2000))
+          env.now = env.now + 0.2
+          queue.press(spell("Stone"), command("Stone"))
+          env.now = env.now + 0.2
+          queue.press(ENTROPY, ENTROPY_COMMAND)
+          assert.are.equal(ENTROPY_COMMAND, queue.held().command)
+        end)
+
+        it("is not sent again by a mash kept up through a status that stopped it", function()
+          local queue, env = world()
+          local stun = 10
+          assert.are.equal(0, mashed_for(queue, env, 3, 2000))
+          env.player.buffs = { stun }
+          for _ = 1, 4 do
+            env.now = env.now + 0.2
+            assert.is_true(queue.press(ENTROPY, ENTROPY_COMMAND))
+          end
+          env.player.buffs = {}
+          env.now = env.now + 0.2
+          assert.is_true(queue.press(ENTROPY, ENTROPY_COMMAND))
+          assert.is_nil(queue.held())
+        end)
+
+        it("is a press of its own again once it has been tapped at another target", function()
+          local queue, env = world()
+          assert.are.equal(0, mashed_for(queue, env, 3, 2000))
+          env.now = env.now + 0.2
+          env.pinned = 67890
+          assert.is_false(queue.press(ENTROPY, ENTROPY_COMMAND))
+          env.pinned = nil
+          env.now = env.now + 0.2
+          queue.press(ENTROPY, ENTROPY_COMMAND)
+          assert.are.equal(ENTROPY_COMMAND, queue.held().command)
+        end)
+
+        --[[ The press made after the pause is the start of a mash of its own.
+             Where nothing comes of it - out of range, or cancelled before it
+             left - the taps after it are sent as they always were, the TP the
+             first one left being the player's to spend by then. ]]
+        describe("and pressed again after a pause", function()
+          local function pressed_after_a_pause(queue, env)
+            assert.are.equal(0, mashed_for(queue, env, 3, 2000))
+            env.now = env.now + 0.51
+            assert.is_false(queue.press(ENTROPY, ENTROPY_COMMAND))
+          end
+
+          it("is sent again by the taps after it, where the game refused that press", function()
+            local queue, env = world()
+            pressed_after_a_pause(queue, env)
+            queue.on_outgoing(0x01A, outgoing_action(WEAPONSKILL, 42, 12345))
+            queue.on_message(battle_message(ME, 17))
+            env.now = env.now + 0.2
+            assert.is_false(queue.press(ENTROPY, ENTROPY_COMMAND))
+          end)
+
+          it("is sent again by the taps after it, where that press never left", function()
+            local queue, env = world()
+            pressed_after_a_pause(queue, env)
+            env.now = env.now + 0.3
+            assert.is_true(queue.press(ENTROPY, ENTROPY_COMMAND))
+            env.now = env.now + 0.4
+            assert.is_false(queue.press(ENTROPY, ENTROPY_COMMAND))
+          end)
+
+          it("is sent again by the taps after it, where a status stopped that press", function()
+            local queue, env = world()
+            local stun = 10
+            assert.are.equal(0, mashed_for(queue, env, 3, 2000))
+            env.now = env.now + 0.51
+            env.player.buffs = { stun }
+            assert.is_true(queue.press(ENTROPY, ENTROPY_COMMAND))
+            env.player.buffs = {}
+            env.now = env.now + 0.2
+            assert.is_false(queue.press(ENTROPY, ENTROPY_COMMAND))
+          end)
+
+          it("is not sent again by a mash begun inside the lock", function()
+            local queue, env = world()
+            env.player.vitals = { tp = 3000 }
+            assert.is_false(queue.press(ENTROPY, ENTROPY_COMMAND))
+            queue.on_outgoing(0x01A, outgoing_action(WEAPONSKILL, 42, 12345))
+            queue.on_action(weaponskill_at(12345))
+            queue.on_action(action(3, 42))
+            env.player.vitals = { tp = 2000 }
+            -- Nothing tapped for a second, then a mash from inside the lock on past it.
+            env.now = env.now + 1
+            local sent = 0
+            for _ = 1, 15 do
+              env.now = env.now + 0.2
+              if not queue.press(ENTROPY, ENTROPY_COMMAND) or queue.step() ~= nil then
+                sent = sent + 1
+              end
+            end
+            assert.are.equal(0, sent)
+          end)
+        end)
+
+        describe("at a cursor's OK", function()
+          local AIMED = { type = "ws", action = "Entropy", target = "stnpc" }
+
+          -- The cursor slot pressed and OK'd at 12345.
+          local function picked(queue)
+            queue.press(AIMED, 'input /ws "Entropy" <stnpc>')
+            queue.on_text("/ta <stnpc>")
+            queue.on_text("/ta 777")
+            return queue.on_text("/ta 12345")
+          end
+
+          -- Entropy sent off a pick and finished, with `tp` in hand after it.
+          local function picked_and_finished(queue, env, tp)
+            env.player.vitals = { tp = 3000 }
+            local _, sent = picked(queue)
+            assert.are.equal('input /ws "Entropy" <t>', sent)
+            queue.on_outgoing(0x01A, outgoing_action(WEAPONSKILL, 42, 12345))
+            queue.on_action(weaponskill_at(12345))
+            queue.on_action(action(3, 42))
+            env.player.vitals = { tp = tp }
+          end
+
+          it("is not sent again either, where the picks keep coming", function()
+            local queue, env = world()
+            picked_and_finished(queue, env, 2000)
+            env.now = env.now + 2.2
+            picked(queue)
+            env.now = env.now + 0.4
+            local kept, again = picked(queue)
+            assert.is_true(kept)
+            assert.is_nil(again)
+            assert.is_nil(queue.held())
+          end)
+
+          it("is not sent again by picks kept up through a status that stopped one", function()
+            local queue, env = world()
+            local stun = 10
+            picked_and_finished(queue, env, 2000)
+            env.now = env.now + 2.2
+            picked(queue)
+            env.now = env.now + 0.4
+            env.player.buffs = { stun }
+            picked(queue)
+            env.player.buffs = {}
+            env.now = env.now + 0.4
+            local kept, again = picked(queue)
+            assert.is_true(kept)
+            assert.is_nil(again)
+            assert.is_nil(queue.held())
+          end)
+
+          it("is sent again by picks that tap through the drop in its TP", function()
+            local queue, env = world()
+            picked_and_finished(queue, env, 150)
+            env.now = env.now + 2.2
+            picked(queue)
+            env.player.vitals = { tp = 1000 }
+            env.now = env.now + 0.4
+            local _, again = picked(queue)
+            assert.are.equal('input /ws "Entropy" <t>', again)
+          end)
+        end)
+
+        it("says in debug that the TP was not spent", function()
+          local queue, env = world({ mode = "debug" })
+          mashed_for(queue, env, 2.8, 2000)
+          assert.is_not_nil(logged(env):find("swallowed Entropy, a repeat (TP unspent)", 1, true))
+        end)
+      end)
     end)
 
     describe("on a cursor", function()

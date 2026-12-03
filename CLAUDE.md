@@ -611,7 +611,36 @@ as it was 0.7s or less from ready, or was sent to be refused; `debug` says
 action could go again goes, so a
 mash kept up still chains - Thundaga 31 times off an unbroken mash on 2026-11-28,
 Savage Blade mashed until its TP is back - a tap later than the held press would
-have gone, the taps of a mash coming 0.1 to 0.3s apart. A press made during the
+have gone, the taps of a mash coming 0.1 to 0.3s apart. **A weaponskill's mash is
+not sent again on the TP the first one left** (Kevin, 2026-12-02: "Yes, build it"). A
+weaponskill has no recast to keep a repeat back, only its TP, and Sekkanoki takes
+1000 of 2000: on `f9fabbc` Origin, tapped every 0.2s through its lock, went again on
+the tap 0.10s after it (2026-12-01 23:40:42, 13 taps swallowed in the lock first),
+where the nine other Sekkanoki pairs of that run were two different weaponskills,
+each once. So past its lock a tap of the weaponskill the bar last sent, at the same
+target, goes nowhere while it carries on a mash - the tap before it was of the same
+press, less than half a second earlier (`MASH_GAP`) - until a tap has seen the TP
+under 1000 since that weaponskill went, or the taps stop for that half second.
+The TP seen spent is what tells the two mashes apart: one that waits on its TP taps
+through the drop, so Savage Blade mashed until its TP is back still fires as it comes
+back. The press made after the pause frees the TP for the taps behind it, which are
+a mash of its own, whatever comes of that press: where nothing does - out of range,
+cancelled before it left, a status - they are sent as they always were (kept back
+with the rest, a mash into range begun on TP no tap had seen spent waited for a
+second pause). A tap inside the lock frees nothing, whatever pause came before it
+(Kevin, 2026-12-03: "Keep it"), so a mash begun there and kept up past it is kept
+back like any other - stricter than "the taps stop for half a second", and what
+keeps one press, a pause and a mash through the rest of the lock from spending the
+TP after all. **Four readings here are still the author's, made with Kevin away, and
+his to change**: that the press after the pause frees the taps behind it; that a tap
+a status stopped still counts as one of the mash; that a TP the client does not
+report is taken for spent, the game having the last word; and that any tap of a kind
+the queue holds reads the TP, not that weaponskill's alone. `debug` says
+`swallowed <name>, a repeat (TP unspent)`. Weaponskills alone, a cursor's pick judged
+at OK the same way, and another weaponskill goes as ever. **The cost** is the rule's
+own: under anything that leaves 1000 TP standing after a weaponskill, a mash uses it
+once and a second use wants half a second without a tap first. **Unverified in a
+live client** (row 60 of the plan). A press made during the
 cast is still held, since nothing says a cast will finish and one cut short is to
 go again as it always has, and it is let go when the cast finishes (`dropped <name>:
 a repeat of what went`) or when a finish that never came is counted; an interrupt,
@@ -646,8 +675,9 @@ too. Kevin turned down two other shapes: holding a repeat made in the last 0.5s
 before the action is ready, FFXIV's own window (47 of 553 weaponskill
 mashes in that log ended inside it, and would still have fired twice with TP in
 hand), and a flag on the binding. **What it does not stop** (Kevin: "Leave it"): a
-mash still going when the action is ready sends it again (that Sudden Lunge was
-ready 4.4s after its first tap, and the taps ran on to 6.6s), and a family with charges
+mash still going when the action is ready sends it again, a weaponskill's aside (that
+Sudden Lunge was ready 4.4s after its first tap, and the taps ran on to 6.6s), and a
+family with charges
 reads as no recast, so a mash of a stratagem or a Quick Draw shot that outlasts the
 0.5s ability lock spends a second charge. Nor does it know a refusal's action: one of
 GearSwap's own, refused while the bar's press is on its way, ends that press's wait,
@@ -655,8 +685,23 @@ and a mash through its cast is held and released as it was. **Open, Kevin's call
 with the `tier=auto` slot: the hold of a press made during the cast, for a cast cut
 short, is the old behaviour kept and was not asked of him in so many words. The cost,
 accepted: a single tap made in
-the lock to queue the same action again is lost, about six in that log. **Unverified
-in a live client** (row 59 of the plan). **A weaponskill under 1000 TP goes
+the lock to queue the same action again is lost, about six in that log. **Seen in a
+live client** (Kevin's run of 2026-12-01 on `f9fabbc`, row 59 of the plan): of 11
+Sekkanoki uses nine were two different weaponskills, each once, the second leaving
+2.42 to 2.48s after the first's finish, two of them through taps of the first the
+build before would have sent again (23:59 Cross Reaper, 00:44 Origin); one had no
+second weaponskill, and one was the Origin above. 160 taps were dropped at a finish,
+73 swallowed in the action's own lock and one on its recast, and a Stun cut short
+went again by itself (00:19:10). His run of 2026-12-02 on the same build (BLU/WAR,
+then RDM) had two more of its cases. Sudden Lunge, tapped six and eleven times, was
+cast once each time: the taps held in the cast were dropped at its finish and those
+in the lock swallowed, though none came in the two seconds after the lock, where its
+recast's line would be. And GearSwap put Berserk, Warcry or Aggressor in a
+weaponskill's place 18 times, sending the weaponskill itself about 1.1s on each time,
+and none was used twice behind one: three times a second packet followed, each after
+the first had got no start, its target dying. A tap held behind the buff or in the
+weaponskill's cast was dropped at the weaponskill's finish ten times. **Unverified**:
+a chain off a mash kept up. **A weaponskill under 1000 TP goes
 nowhere** (Kevin, 2026-10-31): pressed, free or busy, nothing is sent, not even to
 be refused, and what is held stays; a cursor's is judged the same way at OK; held,
 it is dropped at the release, since the TP only reads as spent by then. No packet
@@ -1020,7 +1065,12 @@ twice. Three were refused (a weaponskill 1.73s after a spell's finish, by the lo
 sight; one behind a job ability GearSwap sent 0.18s before it) and one lost its target. No
 single press was thrown away for it. In the run of 2026-11-25 two were: a Sleepga OK'd 2.03
 and 2.12s after a Stonega cast from outside the bar was refused both times, where three sent
-2.18 to 2.43s after went. And it does not reach an alternation: in that run three Cure IVs
+2.18 to 2.43s after went. In the run of 2026-12-02 six more were, and none went: Silence five
+times and Break once, each OK'd 1.75 to 2.40s after a Fire cast from outside the bar, refused
+("Unable to cast spells at this time.") and cast on a second cursor 2.0 to 2.9s later. Of
+eleven weaponskills let go in that run five started, three were refused by the lock (sent 1.83
+to 2.14s after the last finish), one for sight, one lost its target and one was answered by
+GearSwap's buff. And it does not reach an alternation: in the run of 2026-11-25 three Cure IVs
 each waited 3.4 to 3.9s behind a Trust GearSwap summoned 0.14 to 0.20s ahead of the release,
 standing aside having ended between them. **Unverified**: that the press holds GearSwap's next
 cast back.

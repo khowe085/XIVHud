@@ -331,6 +331,11 @@ off, every press goes at once and the game decides.
   action still has you locked out, and while its recast is still running in
   the two seconds after that. A tap made once it is ready sends it again, so
   if you keep tapping, a spell or a weaponskill repeats as it comes ready. A
+  weaponskill that leaves you the TP for another (under Sekkanoki, say) is the
+  exception: taps that keep coming do not use it a second time. For that, stop
+  tapping for half a second and press it again once its lockout is over (a
+  press made during the lockout does not count), or press another weaponskill,
+  which goes as usual. A
   tap made during a cast is kept only in case that cast is interrupted, when
   the spell goes again by itself, and never in the place of another press
   already held. The same action at another target is queued as any press is.
