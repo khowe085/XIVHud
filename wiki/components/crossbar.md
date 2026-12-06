@@ -1028,9 +1028,9 @@ These are the same actions as the `//hud` commands under
 | `jc <MAIN>/<SUB>` | changes job to that pair through the Windower **JobChange** addon (`//jc war/blm`), which must be loaded - without it the press does nothing but print "unknown command" in the console. You still have to stand near a Moogle (or a Nomad Moogle), as JobChange requires. The slot shows the main job's icon and the subjob as its label. In the binder it is **General > Job Change**, then a main job, then a subjob. All 22 jobs are listed whether you have unlocked them or not; JobChange refuses a locked one when you press it. A pair naming one job twice is refused. |
 
 **`warp`** walks a ladder and takes the first rung you have: the Warp or Warp
-II spell (Black Mage main or sub, with the MP for it), then a Warp Ring, an
-Instant Warp, a Warp Cudgel, a Treat Staff II, and a Tavnazian Ring as the last
-resort. A ring or cudgel is equipped for you and its enchantment waited out,
+II spell (Black Mage main or sub, with the MP for it), then a Warp Ring, a
+Treat Staff II, an Instant Warp, a Warp Cudgel, and a Tavnazian Ring as the
+last resort. A ring, staff or cudgel is equipped for you and its enchantment waited out,
 under the same rules as enchanted gear above; a piece already on your finger is
 not assumed to be ready either. While you are resting, mounted, dead or in an
 event every item rung is skipped (`You cannot use items at this time.`), though
@@ -1060,10 +1060,11 @@ press says `no way to sneak right now`.
 **`reraise`** takes the best reraise you can get right now: Reraise IV, III, II
 or I if you can cast it (a scholar needs Addendum: White or Enlightenment up,
 and Reraise IV is passed over while your main job is synced below 99), then a
-Super Reraiser, Hi-Reraiser, Reraiser or Instant Reraise from your inventory,
-then a Reraise Ring, Earring, Hairpin or Gorget your job can wear, equipped and
-waited out for you the way an enchanted item is (the gear's warm-ups have not
-been watched in a live client). It is refused while Reraise is already on
+Wh. Rarab Cap +1, then a Super Reraiser, Hi-Reraiser, Reraiser or Instant
+Reraise from your inventory, then a Reraise Ring, Earring, Hairpin or Gorget.
+Gear is used only if your job can wear it, and is equipped and waited out for
+you the way an enchanted item is (the gear's warm-ups have not been watched in
+a live client). It is refused while Reraise is already on
 (`Reraise is already active`), since the game cannot say which tier you have,
 and it takes no countdown.
 

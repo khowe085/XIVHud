@@ -299,6 +299,9 @@ local GIVE_UP_BY_NAME = {
   ["reraise earring"] = 40,
   ["reraise hairpin"] = 40,
   ["reraise gorget"] = 40,
+  -- UNVERIFIED: its `cast_delay` has not been read. Given the rest of the
+  -- reraise gear's bound; a warm-up past it abandons the press.
+  ["wh. rarab cap +1"] = 40,
 }
 
 --- The give-up bound for a named item: its own where it has one, the module

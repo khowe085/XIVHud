@@ -55,8 +55,9 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
      Light Arts cut the cost, and a gate on the base cost would spend an
      item where the spell would have gone.
 
-     `reraise` is a third ladder on the same machinery (Kevin, 2026-10-09):
-     the highest tier of the spell, then the four consumables, then the
+     `reraise` is a third ladder on the same machinery (Kevin, 2026-10-09;
+     the cap added 2026-12-05): the highest tier of the spell, then Wh.
+     Rarab Cap +1, then the four consumables, then the rest of the
      enchanted gear. It is refused outright while Reraise is already on -
      the buff is one id for every tier, so nothing can tell a weaker one
      from a stronger one, and the items and gear charges are not worth
@@ -103,14 +104,17 @@ local LADDERS = {
     { kind = "item", name = "Prism Powder" },
   },
   --[[ `Instant Reraise` is the consumable scroll (4182); the item called
-       `Reraise` (4743) is the scroll that TEACHES the spell. The ring heads
-       the gear because it recharges, where the others spend one of ten
-       charges (Kevin, 2026-10-09). ]]
+       `Reraise` (4743) is the scroll that TEACHES the spell. The cap goes
+       before the items, being spent by nothing; the ring stays below them
+       by Kevin's choice (2026-12-05). The ring heads the rest of the gear
+       because it recharges, where the others spend one of ten charges
+       (Kevin, 2026-10-09). ]]
   reraise = {
     { kind = "spell", id = RERAISE_IV },
     { kind = "spell", id = RERAISE_III },
     { kind = "spell", id = RERAISE_II },
     { kind = "spell", id = RERAISE },
+    { kind = "gear", name = "Wh. Rarab Cap +1" },
     { kind = "item", name = "Super Reraiser" },
     { kind = "item", name = "Hi-Reraiser" },
     { kind = "item", name = "Reraiser" },

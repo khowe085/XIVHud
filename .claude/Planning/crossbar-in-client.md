@@ -162,9 +162,12 @@ answer it.
 
 ## 9. The reraise ladder (2026-10-09)
 
-`//hud reraise` (and a slot bound `reraise`): spell, then consumable, then
-gear. Everything below was read off Windower's resource data; none of it has
-been watched in a client.
+`//hud reraise` (and a slot bound `reraise`): spell, then Wh. Rarab Cap +1,
+then consumable, then the rest of the gear (cap added 2026-12-05: its exact
+resource name, its warm-up, and whether a never-spent piece decodes with
+charges left are all unread). Everything else below was read off Windower's resource data; none of it has
+been watched in a client. Rows 9.3 and 9.5-9.7 assume no Wh. Rarab Cap +1 is ready
+(none owned, or on recast), or the cap goes first.
 
 | # | Do this | Expect | Notes |
 | --- | --- | --- | --- |
@@ -177,6 +180,7 @@ been watched in a client.
 | 9.7 | Own a Reraise Ring with its 20h recast clear AND an earring | The ring goes first | Kevin's order: the ring recharges, the others spend a charge |
 | 9.8 | THF (not on the Reraise Gorget's job list) whose only reraise is the gorget | `no way to reraise right now`, the neck slot untouched | Reads the item's `jobs` as a bitfield or a set; if the gorget is equipped anyway, the shape is neither |
 | 9.9 | Press `//hud reraise` again once Reraise is on | `Reraise is already active`, nothing sent | Buff 113, one id for every tier |
+| 9.10 | Own a Wh. Rarab Cap +1, enchantment ready, plus a Hi-Reraiser; no spell: `//hud reraise` | The cap goes on, its warm-up is waited out, then `/item "Wh. Rarab Cap +1" <me>`; the Hi-Reraiser is untouched | Added 2026-12-05, all unread: the exact resource name (a miss skips the rung SILENTLY - expect the Hi-Reraiser then), the warm-up against the 40s bound (`needs more than 40 sec` means it is longer), and whether a never-spent piece decodes with charges left |
 
 ---
 

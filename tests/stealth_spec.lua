@@ -432,6 +432,7 @@ describe("the reraise ladder", function()
   -- Every reraise item known to be absent, so a test reaches the gear.
   local NO_ITEMS = { ["Super Reraiser"] = 0, ["Hi-Reraiser"] = 0, ["Reraiser"] = 0, ["Instant Reraise"] = 0 }
   local ALL_RERAISE = { [RERAISE] = true, [RERAISE_II] = true, [RERAISE_III] = true, [RERAISE_IV] = true }
+  local CAP = "Wh. Rarab Cap +1"
 
   local function equip_plan(name)
     return { type = "equip", name = name, command = 'input /item "' .. name .. '" <me>', warmup = true, notes = {} }
@@ -595,18 +596,37 @@ describe("the reraise ladder", function()
       assert.equal('input /magic "Reraise" <me>', stealth.plan("reraise"))
     end)
 
-    it("asks nothing of the gear while an item can go", function()
+    it("asks nothing of the gear past the cap while an item can go", function()
       local stealth, world = build({
         player = { main_job = "WAR", main_job_id = 1, main_job_level = 99, buffs = {} },
         items = { ["Instant Reraise"] = 1 },
         gear = { ["Reraise Ring"] = equip_plan("Reraise Ring") },
       })
       stealth.plan("reraise")
-      assert.are.same({}, world.gear_asked)
+      assert.are.same({ CAP }, world.gear_asked)
     end)
   end)
 
   describe("the gear", function()
+    it("puts Wh. Rarab Cap +1 before every item, the spells still ahead of it", function()
+      -- It is not spent, where the items and the earring's charges are
+      -- (Kevin, 2026-12-05).
+      local stealth, world = build({
+        player = { main_job = "WAR", main_job_id = 1, main_job_level = 99, buffs = {} },
+        items = { ["Super Reraiser"] = 12 },
+        gear = { [CAP] = equip_plan(CAP) },
+      })
+      assert.equal(CAP, stealth.plan("reraise").name)
+      assert.are.same({ CAP }, world.gear_asked)
+
+      local whm = build({
+        player = { main_job = "WHM", main_job_id = WHM, main_job_level = 99, buffs = {} },
+        spells = { [RERAISE] = true },
+        gear = { [CAP] = equip_plan(CAP) },
+      })
+      assert.equal('input /magic "Reraise" <me>', whm.plan("reraise"))
+    end)
+
     it("walks the gear ring, earring, hairpin, gorget once the items are gone", function()
       local order = { "Reraise Ring", "Reraise Earring", "Reraise Hairpin", "Reraise Gorget" }
       for index, name in ipairs(order) do
@@ -619,7 +639,11 @@ describe("the reraise ladder", function()
         })
         local plan = stealth.plan("reraise")
         assert.equal(gear[name], plan, name .. " is the plan handed back, untouched")
-        assert.are.same({ unpack(order, 1, index) }, world.gear_asked, "asked in order, stopping at " .. name)
+        assert.are.same(
+          { CAP, unpack(order, 1, index) },
+          world.gear_asked,
+          "the cap first, then in order, stopping at " .. name
+        )
       end
     end)
 
@@ -648,7 +672,7 @@ describe("the reraise ladder", function()
         local plan, hint = stealth.plan("reraise")
         assert.is_nil(plan)
         assert.equal("no way to reraise right now", hint)
-        assert.are.same({ "Reraise Ring", "Reraise Earring", "Reraise Hairpin" }, world.gear_asked)
+        assert.are.same({ CAP, "Reraise Ring", "Reraise Earring", "Reraise Hairpin" }, world.gear_asked)
       end
     end)
 

@@ -253,8 +253,8 @@ describe("crossbar warp", function()
       --[[ Kevin's order (2026-08-23): a scroll is consumable but INSTANT,
            while the cudgel wants a weapon slot and a warm-up - so reaching
            for the cudgel first costs a swap the scroll does not. The
-           by-name rungs below add no note here, having no id to look for
-           without the resources. ]]
+           by-name rungs (Treat Staff II, the Tavnazian Ring) add no note
+           here, having no id to look for without the resources. ]]
       local plan = build({ items = {} }).plan()
       assert.are.same({
         "You don't have Warp Ring.",
@@ -263,10 +263,17 @@ describe("crossbar warp", function()
       }, plan.notes, "the ladder in order, top to bottom")
     end)
 
-    it("reaches Treat Staff II below the cudgel, into the main-hand slot", function()
-      --[[ A main weapon with a thirty-second warm-up, so the cudgel's
-           shape exactly - and it sits under it (Kevin, 2026-08-23). The
-           rung names its own slot rather than trusting the resource's
+    it("prefers the ring when ring and Treat Staff II are both ready", function()
+      local state = ready_ring()
+      state.resources = { ["treat staff ii"] = { id = 12345, en = "Treat Staff II" } }
+      state.items[0][#state.items[0] + 1] = { id = 12345, status = 0, slot = 9 }
+      state.ext[12345] = { type = "Enchanted Equipment", charges_remaining = 1, next_use_time = READY }
+      assert.equal("Warp Ring", build(state).plan().name)
+    end)
+
+    it("equips Treat Staff II into the main-hand slot", function()
+      --[[ A main weapon with a thirty-second warm-up, the cudgel's shape.
+           The rung names its own slot rather than trusting the resource's
            `slots`, which is still an open in-client question. ]]
       local staff = 12345
       local plan = build({
@@ -279,23 +286,26 @@ describe("crossbar warp", function()
       assert.equal(0, plan.equip_slot, "the main hand")
     end)
 
-    it("never reaches Treat Staff II while the cudgel can go", function()
-      -- Below it, so a cudgel that can fire is the one that does.
+    it("takes Treat Staff II over Instant Warp and the cudgel", function()
+      -- The staff recharges, where the scroll is spent and the cudgel's
+      -- charges run out, so it goes before both (Kevin, 2026-12-05).
       local plan = build({
         resources = { ["treat staff ii"] = { id = 12345, en = "Treat Staff II" } },
         items = {
           [0] = {
             enabled = true,
+            { id = SCROLL, status = 0, slot = 2 },
             { id = CUDGEL, status = 0, slot = 1 },
             { id = 12345, status = 0, slot = 3 },
           },
         },
         ext = {
+          [SCROLL] = { type = "General" },
           [CUDGEL] = { type = "Enchanted Equipment", charges_remaining = 1, next_use_time = READY },
           [12345] = { type = "Enchanted Equipment", charges_remaining = 1, next_use_time = READY },
         },
       }).plan()
-      assert.equal("Warp Cudgel", plan.name)
+      assert.equal("Treat Staff II", plan.name)
     end)
 
     it("gives Treat Staff II the headroom its warm-up needs", function()
