@@ -204,11 +204,22 @@ local OWN_SECONDS = 2
      for 5s, and sent sooner than this that second send would land in the lock
      too (Kevin, 2026-11-22). ]]
 local ASIDE_SECONDS = 1
---[[ How far apart the taps of a mash come, at most. Of the gaps between two
-     taps of one action in Kevin's log of 2026-11-28 to 12-01, 13,364 were 0.1
-     to 0.3s and 314 more were under 0.5. A tap later than this after the
-     last is a press made on purpose. ]]
-local MASH_GAP = 0.5
+--[[ A mash, in seconds - one table for the two, because `new` below already
+     closes over sixty of this file's locals, and sixty is all Lua 5.1 gives
+     one function: a sixty-first and the file does not load.
+
+     `gap` is how far apart the taps of a mash come, at most. Of the gaps
+     between two taps of one action in Kevin's log of 2026-11-28 to 12-01,
+     13,364 were 0.1 to 0.3s and 314 more were under 0.5. A tap later than
+     this after the last is a press made on purpose.
+
+     `tp_kept` is how long past its lock a weaponskill's mash is kept off the
+     TP it left. That TP can be the player's to spend at once: a Black Halo
+     that kept its TP - "probably" Fotia gear, with its "1% chance of making
+     it so that the WS doesn't deplete TP" (Kevin) - then had 84 taps
+     swallowed over 17s (his log, 2026-12-03 20:53). So the rule gives way
+     after this (Kevin, 2026-12-04: "Put a 1 second limit on it"). ]]
+local MASH = { gap = 0.5, tp_kept = 1 }
 
 local MODES = { "off", "on", "debug" }
 local KNOWN_MODES = { off = true, on = true, debug = true }
@@ -716,8 +727,10 @@ local function new(deps)
        mash kept up through the lock sent Origin twice (Kevin's log,
        2026-12-01 23:40). So a weaponskill's mash is not sent again on the
        TP the first one left: not until that TP has been seen spent, as a
-       mash that waits on its TP sees it, or the taps stop for MASH_GAP
-       (Kevin, 2026-12-02). Either frees it: see count_tap.
+       mash that waits on its TP sees it, or the taps stop for MASH.gap
+       (Kevin, 2026-12-02). Either frees it: see count_tap. And for
+       MASH.tp_kept past the lock at most, the TP left being sometimes the
+       player's to spend.
 
        Answers whether this is such a press, and what it would have waited
        on - or nothing more while the cast still runs. Nothing says a cast
@@ -738,7 +751,7 @@ local function new(deps)
     if recast > 0 and clock < flown.lock_until + RECAST_GRACE then
       return true, ("recast %.2fs"):format(recast)
     end
-    if record.type == "ws" and not flown.tp_free then
+    if record.type == "ws" and not flown.tp_free and clock < flown.lock_until + MASH.tp_kept then
       return true, "TP unspent"
     end
     return false
@@ -750,7 +763,7 @@ local function new(deps)
        repeats).
 
        A tap carries on a mash where the tap before it was of the same press
-       at the same target, less than MASH_GAP ago. One that carries on none,
+       at the same target, less than MASH.gap ago. One that carries on none,
        made past that action's lock, says the taps stopped - whatever comes
        of that press, so that where nothing does (out of range, a status)
        the taps behind it are sent as they always were. One made inside the
@@ -763,7 +776,7 @@ local function new(deps)
        game having the last word. ]]
   local function count_tap(record, target)
     local clock = now()
-    local mashing = tapped ~= nil and same_press(tapped, record, target) and clock - tapped.at < MASH_GAP
+    local mashing = tapped ~= nil and same_press(tapped, record, target) and clock - tapped.at < MASH.gap
     tapped = { record = record, target = target, at = clock }
     if flown == nil or flown.tp_free then
       return

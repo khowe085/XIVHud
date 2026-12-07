@@ -743,10 +743,10 @@ start bracket the true lock. Every line is in `debug.log`.
 | 55 | With no Fast Cast on (a naked set, or GearSwap's precast off), cast a few spells of two seconds and over from anywhere, the queue in `debug` | No `no finish yet for the last start` line ahead of a `finish spell`: each cast's `start spell` is followed by its own `finish spell`, and the next bar press goes when that lock ends | The lost-finish margin at 0.8s (2026-11-26). At 0.4s the count ran out before the real finish 27 times of 27, by 0.02 to 0.37s. That two beats covers a cast with no Fast Cast; what a slow (Addle) lengthens it by is still unknown. On `b7499d0` (2026-11-26), Fast Cast on: of 77 spell starts none was counted ahead of a finish that came, and the two that were counted never had one. Unverified with no Fast Cast |
 | 56 | With the queue in `debug`, cast one spell a few times without zoning, then cast it at a mob that dies before it lands (or step out of sight as it ends), and press a bar slot while it casts. Also cast it once with GearSwap's precast off | `no finish yet for the last start, lock 2.70s, going by the <n>s seen`, `<n>` the longest of that spell's `start spell` to `finish spell` since the last zone, the line coming `<n>` + 0.8s after the start and the held press going 2.7s after it. For every cast that does finish, no `no finish yet` ahead of its `finish spell` - bar the one with precast off, where the line may come first and the `finish spell` after it, the next wait then going by that longer time | The cast time seen (2026-11-26). That a lost finish costs the cast's real length and not the resource's, that the shorter wait never runs out ahead of a finish that comes with the gear unchanged, and that a slower cast teaches its own time. Seen on `12debed` (2026-11-26): one finish lost, an Erratic Flutter listed at 2s and seen at 0.89s, counted finished 1.70s after its start (`going by the 0.89s seen`), and of about 200 other spell starts none was counted ahead of a finish that came. Not seen: a slower cast teaching its time |
 | 57 | With the queue in `debug` and GearSwap's automatic casts on, mash a weaponskill slot through one of GearSwap's own casts that gets interrupted (a hit while it casts, or a step to break it) | After `interrupted spell, lock 2.70s`: `hold <name>` for every press, no `not held: <name>, standing aside` in that lock, and `release <name>` at `lock over`, its `out weaponskill` 2.70s or more after the interrupt and its `start` following | Standing aside never in an interrupt's lock (2026-11-27). That a press there waits for the lock's end and is accepted there, where four let go 1.70 to 1.85s into one were refused twice and once never answered. Unverified. Not shown on the run of 2026-11-27 headed `2870a19`: two presses were let go standing aside in an interrupt's lock (19:03:00 and 19:16:23), which a replay of each against `2870a19` holds, so the client most likely ran the build before; Kevin cannot say whether it was reloaded |
-| 58 | Copy a build, `//lua r xivhud` with the queue in `debug`, and do anything that writes a line; then start a fresh `debug.log` with the SHA line in it, without reloading, and do it again | `queue <clock>: loaded XIVHud <version> at <date> <time>, queue.lua <n> bytes` ahead of the first line, and again ahead of the first in the fresh file and nowhere else, the time the reload's and `<n>` equal to `git cat-file -s <commit>:src/lib/actionbar/queue.lua` for the commit copied | The build line (2026-11-28, per file). That a text-mode read gives git's size on Windows, and that the size at the end of a text-mode file reads true - if it does not, a build line comes ahead of every line. Unverified |
+| 58 | Copy a build, `//lua r xivhud` with the queue in `debug`, and do anything that writes a line; then start a fresh `debug.log` with the SHA line in it, without reloading, and do it again | `queue <clock>: loaded XIVHud <version> at <date> <time>, queue.lua <n> bytes` ahead of the first line, and again ahead of the first in the fresh file and nowhere else, the time the reload's and `<n>` equal to `git cat-file -s <commit>:src/lib/actionbar/queue.lua` for the commit copied | The build line (2026-11-28, per file). That a text-mode read gives git's size on Windows, and that the size at the end of a text-mode file reads true - if it does not, a build line comes ahead of every line. Seen on `d1864ef` (2026-12-03): `queue.lua 82700 bytes` on both loads, git's size for that commit, and two build lines in 13,162, one a load |
 | 59 | With the queue in `debug`: (a) tap Sudden Lunge, or any spell whose recast is up within two seconds of its lock, five or six times and stop; (b) with Sekkanoki up and 2000 TP or more, tap a weaponskill twice, then press another weaponskill; (c) keep a mash of Thundaga up through three casts; (d) tap a spell on through a cast that gets interrupted; (e) on a job with Berserk, Warcry or Aggressor ready and AutoWSBuff on, with TP for two weaponskills, mash one through GearSwap's buff | (a) One `out spell`: `hold <name>` for each tap in the cast, `dropped <name>: a repeat of what went` at its `finish spell`, then `swallowed <name>, a repeat (lock <n>s)` and `(recast <n>s)` lines and no `release <name>`. (b) The same for the weaponskill, no second `out weaponskill` of it, and the other weaponskill going at `lock over` with its TP. (c) Each cast after the first going on the first tap after `lock over`, within about 0.2s of it. (d) `release <name>` at the interrupt's `lock over`. (e) `out ability`, then `out weaponskill` about 1.1s on and one `start weaponskill`; `swallowed <name>, already going` for the taps after that `out weaponskill`, any tap held in the buff's lock `dropped ... a repeat of what went` at the finish, and no second `out weaponskill` of it | A mash sends its action once (2026-12-01). That a tap made after the action started queues no second use, that a mash kept up still chains, and that an interrupted cast still goes again. Seen on `f9fabbc` (2026-12-01, DRK/SAM): (b) nine Sekkanoki pairs of two different weaponskills, each once, the second 2.42 to 2.48s after the first's finish, two of them through taps of the first the build before would have sent again (23:59 Cross Reaper, 00:44 Origin); (d) a Stun cut short went again by itself (00:19:10); 160 taps `dropped ... a repeat of what went`, 73 `a repeat (lock ...)` and one `(recast ...)`. One Origin still went twice, on the tap 0.10s after its lock: row 60. Not in the run: (a), (c) and (e). Seen again on `f9fabbc` (2026-12-02, BLU/WAR then RDM): (a) Sudden Lunge tapped six and eleven times and cast once each time, with `hold` in the cast, `dropped ... a repeat of what went` at its finish and `a repeat (lock ...)` after it, no tap coming in the two seconds after the lock; (e) 18 buffs in a weaponskill's place, the weaponskill sent about 1.1s on each time and none used twice (three times a second `out weaponskill` followed, each after the first got no start, its target dying), a tap held behind the buff or in the weaponskill's cast `dropped ... a repeat of what went` ten times; 186 taps dropped at a finish in all. Still not seen: (c) |
-| 60 | With the queue in `debug`, Sekkanoki up and 2000 TP or more: (a) mash one weaponskill for four or five seconds without a pause; (b) stop for a second and press it once; (c) with TP for one weaponskill only, mash one until its TP is back, twice over; (d) out of range of a mob with TP in hand, mash a weaponskill while running in | (a) One `out weaponskill`: `swallowed <name>, a repeat (lock <n>s)` through the lock, then `swallowed <name>, a repeat (TP unspent)` for every tap after it, and the TP for the second still in hand. (b) That press goes: a second `out weaponskill` and its `start`. (c) No `TP unspent` line: `swallowed <name>, no TP` while it is short and an `out weaponskill` on the first tap with 1000 again. (d) An `out weaponskill` again and again as the taps come, about 0.6s apart or at each refusal, with no `TP unspent` line among them | A weaponskill's mash waits on its TP (2026-12-02). That a mash kept up past the lock no longer spends the TP Sekkanoki left, that a pause of half a second gives it back, that a mash waiting on its TP is not kept back, and that a mash into range is sent as before. Unverified |
-| 61 | With the queue in `debug`: cast a spell from the game's menu, then press a cursor slot and OK it 1.7 to 2.6s after that cast lands, inside the last second of its wait (an OK sooner is held on any build). Then the same with GearSwap's automatic casts on and one due | `OK <name> at <id>` and `hold <name>`, with no `not held: <name>, standing aside`; then `lock over`, `release <name> after <n>s` and an `out spell` that starts, on the one OK. With an automatic cast due: its `out` just ahead of the lock's end, and the release after that cast's own lock | A cursor's OK held where the bar stands aside (2026-12-03). That a pick OK'd in the last second after a menu cast goes at the lock's end, where six of six let go there were refused, and how long one waits behind GearSwap's own casts. Unverified |
+| 60 | With the queue in `debug`, Sekkanoki up and 2000 TP or more: (a) mash one weaponskill for four or five seconds without a pause; (b) stop for a second and press it once; (c) with TP for one weaponskill only, mash one until its TP is back, twice over; (d) out of range of a mob with TP in hand, mash a weaponskill while running in | (a) One `out weaponskill`: `swallowed <name>, a repeat (lock <n>s)` through the lock, then `swallowed <name>, a repeat (TP unspent)` for every tap after it, and the TP for the second still in hand. (b) That press goes: a second `out weaponskill` and its `start`. (c) No `TP unspent` line: `swallowed <name>, no TP` while it is short and an `out weaponskill` on the first tap with 1000 again. (d) An `out weaponskill` again and again as the taps come, about 0.6s apart or at each refusal, with no `TP unspent` line among them | A weaponskill's mash waits on its TP (2026-12-02). That a mash kept up past the lock no longer spends the TP Sekkanoki left, that a pause of half a second gives it back, that a mash waiting on its TP is not kept back, and that a mash into range is sent as before. On `d1864ef` (2026-12-03) the rule misfired once and its own case did not come up: a Black Halo on RDM landed at 20:53:10 with the TP left standing (Fotia gear, Kevin), and 84 taps were `a repeat (TP unspent)` over 17s; three Sekkanoki uses were two different weaponskills once, a kill, and a second Resolution pressed three seconds on. Since 2026-12-04 the rule gives way a second after the lock, so (a) now reads: `TP unspent` for the taps of the first second past `lock over`, then an `out weaponskill`. Unverified |
+| 61 | With the queue in `debug`: cast a spell from the game's menu, then press a cursor slot and OK it 1.7 to 2.6s after that cast lands, inside the last second of its wait (an OK sooner is held on any build). Then the same with GearSwap's automatic casts on and one due | `OK <name> at <id>` and `hold <name>`, with no `not held: <name>, standing aside`; then `lock over`, `release <name> after <n>s` and an `out spell` that starts, on the one OK. With an automatic cast due: its `out` just ahead of the lock's end, and the release after that cast's own lock | A cursor's OK held where the bar stands aside (2026-12-03). That a pick OK'd in the last second after a menu cast goes at the lock's end, where six of six let go there were refused, and how long one waits behind GearSwap's own casts. Seen on `d1864ef` (2026-12-03): two Silence picks OK'd with 0.50 and 0.59s of a menu Fire's lock left, each `hold Silence`, `lock over`, `Silence aimed at <lastst>`, `release Silence after 0.51s` and `0.61s`, and cast on the one OK. Not seen: one behind an automatic cast |
 
 ## The finish backstop, bounded (Kevin, 2026-11-06)
 
@@ -2916,7 +2916,7 @@ Built, in `queue.lua`:
 
 - `tapped` is the bar's last tap of a held kind, whatever came of it. A tap carries on a
   mash where the tap before it was of the same press at the same target, less than
-  `MASH_GAP` (0.5s) earlier. Of the gaps between two taps of one action in the log of
+  `MASH_GAP` (0.5s; `MASH.gap` since 2026-12-04) earlier. Of the gaps between two taps of one action in the log of
   2026-11-28 to 12-01, 13,364 were 0.1 to 0.3s and 314 more under 0.5.
 - `count_tap(record, target)` runs at every tap and at every cursor's OK, ahead of
   everything that can stop the press. It notes the tap and sets the flight's `tp_free`:
@@ -3071,3 +3071,69 @@ too. Review's other notes were wording, taken, and a mark on the debug line for 
 held where it would have stood aside, not taken: nobody asked for one.
 
 In-client row 61.
+
+## The TP rule gives way after a second (Kevin, 2026-12-04)
+
+The run on `d1864ef`, the first with the TP rule and the held picks: 2026-12-03 18:51
+to 23:44, 13,162 lines, two loads (the second after two client crashes that were the
+game's item list, not this), BLU/WAR, RDM and DRK/SAM.
+
+- **The TP rule misfired, once, for 17 seconds.** A Black Halo on RDM went at 20:53:09
+  with its TP just back (the tap 0.23s before it was `no TP`), started and landed
+  (32,446 in the chat log). The taps in its lock were `a repeat (lock ...)`, not `no
+  TP`: the client read 1000 TP or more from 0.21s after the finish on. So no tap saw
+  the TP spent, the mash never paused, and 84 taps were `a repeat (TP unspent)` from
+  20:53:12 to 20:53:29. Nothing went until he changed target and GearSwap sent a True
+  Strike; the next Black Halo landed at 20:53:32, 22s after the last where his others
+  were 8 to 11s apart.
+- Kevin: "That was probably because of the effect of Fotia gear. It has a 1% chance of
+  making it so that the WS doesn't deplete TP." So the TP was his to spend, and the
+  build before would have used it at the lock's end.
+- The rule's own case never came. Three Sekkanoki uses: Origin then Entropy, each once,
+  the second 2.42s after the first's finish; Origin and a kill; and Resolution, then
+  Resolution again pressed 3.08s after its finish, which is no mash.
+- The held picks worked (row 61), the build line is right (row 58), and standing aside
+  let nine presses go, all weaponskills. 147 of 156 released spells finished; the rest
+  were interrupts, one lost finish and one out of range.
+
+Offered: the rule only under Sekkanoki or Meikyo Shisui (buffs 408 and 54, the author's
+pick, written before Kevin named Fotia), a two-second limit, or the rule gone. Kevin:
+**"Put a 1 second limit on it."**
+
+Built: `repeats` keeps a weaponskill back on the TP it left only while the clock is
+under its lock's end plus `MASH.tp_kept` (1s). Past that a mash sends it again, as on
+`f9fabbc`. The two ways out inside the second stand: a tap that saw the TP under 1000,
+and a tap after half a second without one.
+
+What it costs: a mash kept up more than a second past the lock under Sekkanoki uses the
+weaponskill twice after all (the Origin of 2026-12-01 went 0.10s after its lock, which
+this still stops). And a weaponskill that keeps its TP waits up to a second longer than
+it need.
+
+**Lua 5.1 allows a function sixty upvalues, and `new` in `queue.lua` had exactly
+sixty.** The limit's constant as a local of its own made sixty-one: `queue.lua` would
+not load ("function at line 404 has more than 60 upvalues"), and `luacheck` and
+`stylua --check` were both clean. The specs caught it on their first run, the
+queue's and the service's failing to load at all. `MASH_GAP` and the new constant are
+one table now, `MASH`, and a comment on it says why. The next constant `new` reads
+has to join a table or take a local's place.
+
+Specs: one added (a mash still going a second after its lock sends it again), and
+eleven of the TP rule's own re-timed to sit inside that second, where they still say
+what they said - on `f9fabbc`'s rule several would otherwise pass for the limit's
+sake alone. All written on this branch on 2026-12-02. The mutation pass has three more
+(the limit gone, longer, shorter) and all 78 fail a spec.
+
+Review was clean on its first round, alongside a hold on the bag openers that was
+dropped the next day, before it was committed: the crash it was for turned out not to
+be the bags loading. Its notes, each optional. The first three were taken after that
+round, and a second reviewer read the limit with them on 2026-12-05 and found it clean:
+
+- One re-timed spec did pass for the limit's sake alone: the taps after a press that
+  never left, whose asserted tap came 0.7s after that press and so past the second.
+  Its mash ends inside the lock now, which puts that tap 0.81s past the lock.
+- CLAUDE.md still named `MASH_GAP`.
+- Two comments gave Fotia gear's one-in-a-hundred as fact where Kevin said "probably".
+  They quote him now.
+- A `ct` or `ex` slot that opens a bag screen (`ct satchel`) was not held, the addon
+  not reading such a line for what it does. Moot, the hold having gone.

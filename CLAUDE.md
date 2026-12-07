@@ -619,7 +619,7 @@ the tap 0.10s after it (2026-12-01 23:40:42, 13 taps swallowed in the lock first
 where the nine other Sekkanoki pairs of that run were two different weaponskills,
 each once. So past its lock a tap of the weaponskill the bar last sent, at the same
 target, goes nowhere while it carries on a mash - the tap before it was of the same
-press, less than half a second earlier (`MASH_GAP`) - until a tap has seen the TP
+press, less than half a second earlier (`MASH.gap`) - until a tap has seen the TP
 under 1000 since that weaponskill went, or the taps stop for that half second.
 The TP seen spent is what tells the two mashes apart: one that waits on its TP taps
 through the drop, so Savage Blade mashed until its TP is back still fires as it comes
@@ -637,10 +637,22 @@ a status stopped still counts as one of the mash; that a TP the client does not
 report is taken for spent, the game having the last word; and that any tap of a kind
 the queue holds reads the TP, not that weaponskill's alone. `debug` says
 `swallowed <name>, a repeat (TP unspent)`. Weaponskills alone, a cursor's pick judged
-at OK the same way, and another weaponskill goes as ever. **The cost** is the rule's
-own: under anything that leaves 1000 TP standing after a weaponskill, a mash uses it
-once and a second use wants half a second without a tap first. **Unverified in a
-live client** (row 60 of the plan). A press made during the
+at OK the same way, and another weaponskill goes as ever. **And for one second past
+the lock at most** (`MASH.tp_kept`; Kevin, 2026-12-04: "Put a 1 second limit on it"):
+the TP left can be the player's to spend at once. On `d1864ef`, the build without the
+limit, a Black Halo on RDM landed at 20:53:10 on 2026-12-03 and the client went on
+reading 1000 TP or more - Kevin: "probably because of the effect of Fotia gear. It
+has a 1% chance of making it so that the WS doesn't deplete TP" - so no tap saw it
+spent, the mash never paused, and 84 taps were swallowed over 17s until he changed
+target. Past that second a mash sends the weaponskill again as it did before the
+rule, so one kept up longer under Sekkanoki uses it twice after all. The same run had
+three Sekkanoki uses and none of the rule's own case: two different weaponskills
+once, a kill, and a second Resolution pressed three seconds after the first.
+**Unverified in a live client**: the rule under a Sekkanoki mash, and the limit (row
+60 of the plan). **`new` in `queue.lua` closes over sixty of that file's locals, all
+Lua 5.1 allows one function**: the limit's own constant was a sixty-first, the file
+would not load, and luacheck and StyLua said nothing - the specs did. A new constant
+there joins a table (`MASH`) or replaces one. A press made during the
 cast is still held, since nothing says a cast will finish and one cut short is to
 go again as it always has, and it is let go when the cast finishes (`dropped <name>:
 a repeat of what went`) or when a finish that never came is counted; an interrupt,
@@ -1053,7 +1065,10 @@ locked, GearSwap's just ahead of a lock's end - an automatic cast begun from idl
 stand nothing aside, and a mash would get in after two of them. **The cost**, his to take:
 while GearSwap casts on its own, a pick OK'd in a lock's last second has no early send to
 be seen by, and can wait behind each automatic cast, about 3.5s apiece, as one OK'd sooner
-in the lock always could. **Unverified in a live client** (row 61 of the plan). A packet
+in the lock always could. **Seen in a live client** (Kevin's run of 2026-12-03 on
+`d1864ef`, row 61 of the plan): two Silence picks OK'd with 0.50 and 0.59s of a menu
+Fire's lock left were held, went at the lock's end under `<lastst>` and cast, each on
+its one OK. **Unverified**: one behind an automatic cast of GearSwap's. A packet
 is the bar's own when it leaves within two
 seconds of the bar sending anything - a press it let through, a release, an OK's cast -
 which is what keeps that
@@ -1106,9 +1121,10 @@ source is read as text, so on Windows `<n>` should be the size git stores for it
 cat-file -s <commit>:src/lib/actionbar/queue.lua`): a size narrows a log to the commits
 whose `queue.lua` has it, and the load time dates it, but a change elsewhere (the tier
 walk's lines, assist's) or of the same length is not told apart. A log headed `2870a19`
-had most likely run the build before, and nothing in it could say so. **Unverified in a
-live client**: that size, and that the size at the end reads true on a text-mode file -
-if it reads false, a build line comes ahead of every line. Any `0x053` system
+had most likely run the build before, and nothing in it could say so. **Seen in a live
+client** (Kevin's log of 2026-12-03, headed `d1864ef`): `queue.lua 82700 bytes` on both
+of its loads, which is what git stores for that commit, and two build lines in 13,162,
+one a load, so the size at the file's end reads true. Any `0x053` system
 message but the six below that comes while a send is unanswered is named there (`system message <id>
 (param <n>)`), and so is a `0x029` of your own that is no refusal the queue knows
 (`unlisted message <id>`); nothing acts on those. **A Trust cast the server refuses
