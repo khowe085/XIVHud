@@ -29,7 +29,9 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 --[[ Pure action resolution: a bound action record (or a built-in's command
      form) in, an executable plan out. Plans:
 
-       { kind = "command", command }            -- one line for send_command
+       { kind = "command", command }            -- one line for send_command;
+                                                -- `typed` too where that line
+                                                -- types into the chat line
        { kind = "keys", sequence }              -- setkey down/up edges, in order
        { kind = "message", message }            -- a chat hint, nothing fired
        { kind = "warp", plan }                  -- the warp ladder's own plan
@@ -47,8 +49,13 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
      `//hud crossbar <name>` command both land in resolve(), so behaviour and
      appearance cannot diverge; resolve_builtin() is the command frontend's
      name -> record step. Adding a built-in is one BUILTINS entry both pick
-     up. Openers fire immediately and unconditionally: the v4 activators are
-     punctuation, so no held modifier can contaminate an injected chord. ]]
+     up. An opener fires at once, and from any hold state. A typed one
+     (typed_command, below) is refused on a press made with the chat line
+     open, which the action service asks; the typed verb never is. Where a
+     modifier is still down when an opener's keys arrive - a hotbar chord's
+     Ctrl, Alt or Shift, or a crossbar slot reached under Ctrl and Alt - no
+     live client has been asked what an injected chord, or a typed line and
+     its Enter, make of it. ]]
 
 local jobchange = require("lib/actionbar/jobchange")
 local openers = require("lib/actionbar/openers")
@@ -186,13 +193,65 @@ local function summon_refusal(deps)
   return nil
 end
 
+--[[ A screen's slash command is TYPED into the chat line and sent with
+     Enter, never handed to `input` (Kevin, 2026-12-06: "Lets do this for all
+     openers"). Sent with `input` the client crashed eight times between
+     2026-11-24 and 12-06: seven on a bag's "Move an item to your <bag>" list
+     and one on the map. The two dumps kept (`/wardrobe3` on 12-05, `/map` on
+     12-06) each show the command's handler running on a thread started from
+     Windower's Hook.dll while the game's main thread faulted in the same
+     structure. Typed, the line is the game's own to read and run, as one
+     entered by hand is - the reading this rests on, which no dump has yet
+     been asked to confirm.
+
+     The line is the one Kevin tried in a live client, where it opened
+     Wardrobe 3; its first wait was 0.3 there and is 0.1 at his word. `type`
+     alone leaves the text sitting in the chat line - a `\n` on its end is no
+     Enter the game acts on (Kevin, 2026-12-05) - so the Enter is a key, held
+     as a chord is for the client to sample it.
+
+     Typed keys are added to whatever an open chat line already holds, and
+     the Enter would send the lot as chat, so the plan is marked `typed` and
+     the action service sends nothing for a press made with that line open. ]]
+local TYPE_SETTLE = 0.1
+local ENTER_HOLD = 0.1
+
+local function typed_command(command)
+  return table.concat({
+    "type " .. command,
+    "wait " .. tostring(TYPE_SETTLE),
+    "setkey enter down",
+    "wait " .. tostring(ENTER_HOLD),
+    "setkey enter up",
+  }, ";")
+end
+
+--[[ A chat line that is exactly a screen's command is that screen's opener
+     ("Type them too", Kevin, 2026-12-05): sent with `input` it ran the same
+     command the same way. Keyed in lower case and single spaced, so a line
+     written in any case, or spaced by a hand edit, is typed as the opener
+     spells it. ]]
+local SCREEN_OF = {}
+for name, entry in pairs(openers) do
+  if entry.command ~= nil then
+    SCREEN_OF[entry.command:lower()] = name
+  end
+end
+
+local function screen_of(line)
+  local key = line:lower():gsub("%s+", " "):match("^ ?(.-) ?$")
+  return SCREEN_OF["/" .. key]
+end
+
 local function open_plan(name)
   local entry = openers[name]
   if entry == nil then
     return nil, "unknown open target: " .. tostring(name)
   end
   if entry.command then
-    return command_plan("input " .. entry.command)
+    local plan = command_plan(typed_command(entry.command))
+    plan.typed = true
+    return plan
   end
   return command_plan(chord_command(entry.chord))
 end
@@ -294,6 +353,10 @@ local function new(deps)
     if kind == "ct" then
       if not valid_name(record.action) then
         return nil, "missing chat line for ct"
+      end
+      local screen = record.target == nil and screen_of(record.action) or nil
+      if screen ~= nil then
+        return open_plan(screen)
       end
       return command_plan("input /" .. record.action .. target_suffix(record.target))
     end

@@ -161,10 +161,97 @@ describe("crossbar actions", function()
     end)
   end)
 
-  describe("open actions", function()
-    it("resolves a command entry to its input line", function()
+  -- What a screen's slash command goes out as: Kevin's own line of 2026-12-06,
+  -- its first wait at the 0.1 he asked for.
+  local function typed(command)
+    return "type " .. command .. ";wait 0.1;setkey enter down;wait 0.1;setkey enter up"
+  end
+
+  --[[ A screen's slash command is TYPED into the chat line and sent with
+       Enter, never handed to `input` (Kevin, 2026-12-06: "Lets do this for all
+       openers"). Sent with `input` the client crashed eight times between
+       2026-11-24 and 12-06, seven on a bag's item list and one on the map.
+       The two dumps kept (`/wardrobe3` on 12-05, `/map` on 12-06) each show
+       the command running on a thread started from Windower's Hook.dll while
+       the game's main thread faulted in the same structure. The line is the
+       one he tried in a live client, `type /wardrobe3;wait 0.3;setkey enter
+       down;wait 0.1;setkey enter up`, which opened the bag. ]]
+  describe("open actions that type their command", function()
+    it("types a screen's slash command, then presses Enter", function()
       local actions = build()
-      assert.equal("input /map", command_of(actions, { type = "open", action = "map" }))
+      assert.equal(
+        "type /wardrobe3;wait 0.1;setkey enter down;wait 0.1;setkey enter up",
+        command_of(actions, { type = "open", action = "wardrobe3" })
+      )
+      assert.equal(typed("/satchel"), command_of(actions, { type = "open", action = "satchel" }))
+    end)
+
+    it("sends no screen's command with input", function()
+      local actions = build()
+      local count = 0
+      for name, entry in pairs(require("lib/actionbar/openers")) do
+        if entry.command ~= nil then
+          count = count + 1
+          assert.equal(typed(entry.command), command_of(actions, { type = "open", action = name }), name)
+        end
+      end
+      assert.equal(16, count, "the wardrobes, three bags, quests, two linkshells, friends and the map")
+    end)
+
+    it("marks the plan as typed, for a press to be refused under an open chat line", function()
+      -- Typed keys are added to whatever an open chat line already holds, and
+      -- the Enter sends the lot: the action service asks this of the plan.
+      local actions = build()
+      assert.is_true(actions.resolve({ type = "open", action = "satchel" }).typed)
+    end)
+
+    it("leaves a chorded screen's keys as they were, and unmarked", function()
+      local actions = build()
+      local plan = actions.resolve({ type = "open", action = "inventory" })
+      assert.equal("setkey ctrl down;setkey i down;wait 0.25;setkey i up;setkey ctrl up", plan.command)
+      assert.is_nil(plan.typed)
+    end)
+  end)
+
+  --[[ "Type them too" (Kevin, 2026-12-05): a chat line that is exactly a
+       screen's command opens that screen the way its opener does. Sent with
+       `input` it ran the same command the same way. ]]
+  describe("a ct line that is a screen's command", function()
+    it("is typed as that screen's opener is", function()
+      local actions = build()
+      local plan = actions.resolve({ type = "ct", action = "satchel" })
+      assert.equal(typed("/satchel"), plan.command)
+      assert.is_true(plan.typed)
+      assert.equal(typed("/sea all linkshell"), command_of(actions, { type = "ct", action = "sea all linkshell" }))
+    end)
+
+    it("is matched in any case, and typed as the opener spells it", function()
+      local actions = build()
+      local plan = actions.resolve({ type = "ct", action = "Quest" })
+      assert.equal(typed("/quest"), plan.command)
+      assert.is_true(plan.typed)
+    end)
+
+    it("is matched whatever spacing a hand edit left in it", function()
+      -- Missed, the line fell back to `input` and ran the screen's command
+      -- the way that crashed.
+      local actions = build()
+      local spaced = { type = "ct", action = " sea  all   linkshell " }
+      assert.equal(typed("/sea all linkshell"), command_of(actions, spaced))
+    end)
+
+    it("stays a chat line where it only begins like one, or carries a target", function()
+      local actions = build()
+      assert.equal("input /satchel now", command_of(actions, { type = "ct", action = "satchel now" }))
+      assert.equal("input /map <t>", command_of(actions, { type = "ct", action = "map", target = "t" }))
+      assert.is_nil(actions.resolve({ type = "ct", action = "wave" }).typed)
+    end)
+  end)
+
+  describe("open actions", function()
+    it("resolves a command entry to its typed line", function()
+      local actions = build()
+      assert.equal(typed("/map"), command_of(actions, { type = "open", action = "map" }))
     end)
 
     it("holds a chord down long enough for the client to see it", function()
@@ -191,8 +278,8 @@ describe("crossbar actions", function()
       -- a slash command that raises a game screen is what an opener IS, and
       -- promoting them would reserve two more command words for nothing.
       local actions = build()
-      assert.equal("input /sea all linkshell", command_of(actions, { type = "open", action = "linkshell" }))
-      assert.equal("input /sea all linkshell2", command_of(actions, { type = "open", action = "linkshell2" }))
+      assert.equal(typed("/sea all linkshell"), command_of(actions, { type = "open", action = "linkshell" }))
+      assert.equal(typed("/sea all linkshell2"), command_of(actions, { type = "open", action = "linkshell2" }))
     end)
 
     it("gives both linkshells the party-member icon", function()
@@ -203,7 +290,7 @@ describe("crossbar actions", function()
 
     it("opens the friend list with the linkshells' icon (Kevin, 2026-09-28)", function()
       local actions = build()
-      assert.equal("input /flist", command_of(actions, { type = "open", action = "flist" }))
+      assert.equal(typed("/flist"), command_of(actions, { type = "open", action = "flist" }))
       assert.equal("party-member", actions.icon_for({ type = "open", action = "flist" }))
     end)
 

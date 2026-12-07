@@ -197,6 +197,10 @@ local function world(opts)
     settings_open = function()
       return env.settings_open
     end,
+    -- The chat line, which a typed opener's press is refused under.
+    chat_open = not opts.no_chat_open and function()
+      return env.chat_open == true
+    end or nil,
     config = function()
       return env.config
     end,
@@ -2497,6 +2501,129 @@ describe("the action service", function()
       assert.is_true(service.travel.armed())
       assert.are.equal(CURE_COMMAND, service.queue.held().command)
       assert.are.same({}, env.commands)
+    end)
+  end)
+
+  --[[ A screen's command is typed into the chat line and sent with Enter
+       (actions.lua). Typed keys are added to whatever an open chat line
+       already holds, and the Enter would send the lot as chat, so a PRESS made
+       with the chat line open sends nothing and says nothing (Kevin,
+       2026-12-06: "I don't want this to accidentally get sent in game chat
+       .... add a silent refusal if the the chat input is already open"). The
+       typed verb is never refused ("Never refuse it", Kevin, 2026-12-05): the
+       line that carried it has just been sent, and the chat line may still
+       read as open while its handler runs. ]]
+  describe("a screen's opener and the chat line", function()
+    local MAP = { type = "open", action = "map" }
+    local MAP_TYPED = "type /map;wait 0.1;setkey enter down;wait 0.1;setkey enter up"
+    local INVENTORY_CHORD = "setkey ctrl down;setkey i down;wait 0.25;setkey i up;setkey ctrl up"
+
+    it("types the screen's command on a press", function()
+      local service, env = world()
+      service.fire(MAP, {})
+      assert.are.same({ MAP_TYPED }, env.commands)
+      assert.are.same({}, env.chat)
+    end)
+
+    it("sends nothing and says nothing for a press made with the chat line open", function()
+      local service, env = world()
+      env.chat_open = true
+      service.fire(MAP, {})
+      assert.are.same({}, env.commands)
+      assert.are.same({}, env.chat)
+    end)
+
+    it("says so in the debug log alone, as every swallowed press does", function()
+      local service, env = world()
+      env.config.queue = "debug"
+      env.chat_open = true
+      service.fire(MAP, {})
+      service.fire({ type = "ct", action = "satchel" }, {})
+      assert.is_truthy(logged(env):find("swallowed open map, the chat line is open", 1, true))
+      assert.is_truthy(logged(env):find("swallowed ct satchel, the chat line is open", 1, true))
+      assert.are.same({}, env.chat)
+    end)
+
+    it("types it again once the chat line has closed", function()
+      local service, env = world()
+      env.chat_open = true
+      service.fire(MAP, {})
+      env.chat_open = false
+      service.fire(MAP, {})
+      assert.are.same({ MAP_TYPED }, env.commands)
+    end)
+
+    it("refuses a ct line that is a screen's command the same way", function()
+      local service, env = world()
+      env.chat_open = true
+      service.fire({ type = "ct", action = "satchel" }, {})
+      assert.are.same({}, env.commands)
+      assert.are.same({}, env.chat)
+    end)
+
+    it("still flashes the slot of a press it refuses", function()
+      local service, env = world()
+      env.chat_open = true
+      local flashed = 0
+      service.fire(MAP, {
+        flash = function()
+          flashed = flashed + 1
+        end,
+      })
+      assert.are.equal(1, flashed)
+    end)
+
+    it("leaves a chorded screen's keys alone with the chat line open", function()
+      local service, env = world()
+      env.chat_open = true
+      service.fire({ type = "open", action = "inventory" }, {})
+      assert.are.same({ INVENTORY_CHORD }, env.commands)
+    end)
+
+    it("leaves any other chat line alone with the chat line open", function()
+      local service, env = world()
+      env.chat_open = true
+      service.fire({ type = "ct", action = "wave" }, {})
+      assert.are.same({ "input /wave" }, env.commands)
+    end)
+
+    it("never refuses the typed verb", function()
+      local service, env = world()
+      env.chat_open = true
+      assert.is_nil(service.builtin("open", "map"))
+      assert.are.same({ MAP_TYPED }, env.commands)
+      assert.are.same({}, env.chat)
+    end)
+
+    it("types it where nothing can say whether the chat line is open", function()
+      local service, env = world({ no_chat_open = true })
+      env.chat_open = true
+      service.fire(MAP, {})
+      assert.are.same({ MAP_TYPED }, env.commands)
+    end)
+
+    --[[ An action packet inside two seconds of a bar send reads as the bar's
+         own, and any other stands the bar aside: a press that sent nothing
+         must not start that clock. ]]
+    describe("in the queue's reckoning", function()
+      local CURE_GOING_OUT = string.rep("\0", 10) .. string.char(3, 0, 1, 0) .. string.rep("\0", 14)
+
+      local function stood_aside(chat_open)
+        local service, env = world()
+        env.config.queue = "debug"
+        env.chat_open = chat_open
+        service.fire(MAP, {})
+        service.on_outgoing(0x01A, CURE_GOING_OUT)
+        return logged(env):find("standing aside for spell Cure", 1, true) ~= nil
+      end
+
+      it("counts a typed opener as a bar send", function()
+        assert.is_false(stood_aside(false))
+      end)
+
+      it("counts a refused press as nothing sent", function()
+        assert.is_true(stood_aside(true))
+      end)
     end)
   end)
 

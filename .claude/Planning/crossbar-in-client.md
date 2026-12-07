@@ -178,6 +178,73 @@ been watched in a client.
 | 9.8 | THF (not on the Reraise Gorget's job list) whose only reraise is the gorget | `no way to reraise right now`, the neck slot untouched | Reads the item's `jobs` as a bitfield or a set; if the gorget is equipped anyway, the shape is neither |
 | 9.9 | Press `//hud reraise` again once Reraise is on | `Reraise is already active`, nothing sent | Buff 113, one id for every tier |
 
+## 10. Typed screen openers (2026-12-06)
+
+An opener with a slash command (the wardrobes, `case`, `sack`, `satchel`,
+`quests`, both linkshell lists, `flist`, `map`) is typed into the chat line and
+sent with an Enter key, `type /wardrobe3;wait 0.1;setkey enter down;wait
+0.1;setkey enter up`, and never handed to `input`. Sent with `input` the client
+crashed eight times (2026-11-24 to 12-06): seven on a bag's item list and once
+on `/map`, the pad's Back. The two dumps kept (12-05 `/wardrobe3`, 12-06 `/map`)
+each show the command running on a thread started from Windower's Hook.dll
+while the game's main thread faulted in the same structure.
+
+Kevin's, 2026-12-06: "Lets do this for all openers. Set the first wait to be
+0.1 instead of 0.3. I don't want this to accidentally get sent in game chat....
+add a silent refusal if the the chat input is already open." Carried from his
+answers of 2026-12-05, when the same change was built on `type <command>\n` and
+pulled because that line is not sent: "Every text opener", "Never refuse it"
+(the typed verb), "Type them too" (a `ct` line that is a screen's command).
+
+**Only the chat line is checked (Kevin, 2026-12-07: "No, only chat open").**
+Asked whether a typed opener should also be refused while a game menu is open.
+So a press under a game menu, a targeting arrow or another text field is typed
+all the same, and `chat_open` answers for none of them. His "Game refuses it"
+of 2026-12-05 was given for `type <command>\n`, which pressed no key; the line
+now ends in a real Enter, which goes to whatever has the keyboard if the text
+never reached a chat line. Rows 10.4, 10.11 and 10.12 say what that does in a
+client; `get_info().menu_open` is what a refusal would ask (unverified here,
+and it would also make a press under any menu a silent dead one).
+
+**Open, his too: the typed verb run from a bind.** "Never refuse it" rests on
+the verb having come from the chat line, which has just been sent. A Windower
+bind, a game macro or another addon that sends `hud crossbar open <name>` while
+a message is being written would add the command to it and send both.
+
+**Open, his too: a modifier held under the typed line.** From a hotbar chord
+the Shift, Ctrl or Alt is still down when the keys arrive. If `type` is read
+through the keyboard's state, a held Shift could turn `/wardrobe3` into
+`?WARDROBE#`, which the Enter would then say in chat (row 10.8). And a refused
+press still flashes its slot, the flash coming before the plan is known.
+
+Not covered, as written: an `ex` line is sent as its author wrote it, so `ex
+input /wardrobe3` still goes through `input`, and so does a `ct` line that
+opens a window without being exactly an opener's command (`ct sea all`).
+
+Two specs that predate this branch changed with it, on his word of 2026-12-05
+for the same change, pulled before commit and rebuilt here: the `actions_spec`
+lines pinning `input /...` for the openers (his "Every text opener", to a
+question that said "Either choice also changes the existing spec lines that pin
+`input /...`"), and `entry_point_spec`'s "the service asks nothing of the chat
+line", from #69 ("Change it").
+
+| # | Do this | Expect | Notes |
+| --- | --- | --- | --- |
+| 10.1 | `//type /wardrobe3;wait 0.3;setkey enter down;wait 0.1;setkey enter up` in chat | The Wardrobe 3 window opens | **Seen 2026-12-06**, at a first wait of 0.3. The bar sends 0.1 |
+| 10.2 | Press each command opener's slot once, chat line closed: a wardrobe, `case`, `sack`, `satchel`, `quests`, `linkshell`, `linkshell2`, `flist`, `map` | Each screen opens, about a quarter second after the press | The 0.1 first wait is untested: if the line is left sitting in the chat line, the Enter came before the text. `linkshell` types a line with spaces in it |
+| 10.3 | Open the chat line, type a few letters, then CLICK a bag opener's slot, and press Back on the pad | Nothing is typed, nothing is said, and the letters are still there | The read is `chat_open`, asked raw at the press. Another text field (the macro editor, a search comment) may not read as `chat_open`, and the line would be typed into it |
+| 10.4 | Open the Equipment menu, then press a bag opener | The bag's list opens over it, or the game says "You must close the currently open window to use that command." | Nothing here checks for a menu. If the typed text never reaches a chat line, the Enter goes to the menu: say what it did |
+| 10.5 | `//hud crossbar open satchel`, typed in chat | The satchel opens | The typed verb is never refused. If it does nothing, the keys arrived while the line that carried the command was still open |
+| 10.6 | Bind a slot `ct satchel` and press it | The satchel opens, exactly as an `open satchel` slot | A `ct` line that is a screen's command, in any case and with no target |
+| 10.7 | With a crossbar side held, press a `wardrobe3` slot | Wardrobe 3 opens and no slot 3 fires | If slot 3 fires, or Wardrobe 1 opens (the crossbar kept the `3` and the line arrived as `/wardrobe`), the keyboard map hears typed keys |
+| 10.8 | Fire an opener's hotbar slot on its chord: Ctrl+n, then Alt+n and Shift+n on rows 2 and 3 | The screen opens each time | The modifier is still down when the typed keys and the Enter arrive. Failure signs: `?WARDROBE#` said in chat (Shift), nothing at all, the game's own macro firing (Ctrl, Alt), or Alt+Enter doing something of its own |
+| 10.9 | Hold A on the pad (Enter, held through `setkey`) and press Back | The map opens | The line's own `setkey enter down` makes no new edge while A holds Enter, so `/map` may be left sitting in the chat line |
+| 10.10 | Play a week of ordinary opener use from the bar and the pad | No crash on a bag's list or the map | What this is for. A dump with a thread started at `Hook.dll+0xb7f2c` inside FFXiMain would say the typed route is no better |
+| 10.11 | Press Back to open the map, then Back again with the map still open | Say what the second press does | The likeliest way the shipped binding meets an open menu. If `/map` is not typed into a chat line, the Enter is pressed on the map |
+| 10.12 | Raise a targeting arrow from a `<stnpc>` slot, then press Back | Say what happens: the map, nothing, or the spell cast | Enter is the arrow's OK. If the arrow takes the keys, the press casts what the arrow was raised for |
+| 10.13 | Open the chat line, type a few letters, close it with Escape, then click an opener and press Back | The screen opens and nothing is said in chat | `chat_open` reads false here. If the game kept the letters, the command is added to them and the Enter sends both: whether to guard against that is Kevin's call |
+| 10.14 | With `//hud queue debug` on, repeat 10.3 | `swallowed open <name>, the chat line is open` in `debug.log`, once for each press | The refusal's only trace. Not asked for: every other press the bar swallows says so there, and it is Kevin's to keep or drop |
+
 ---
 
 ## Open questions — answers, not checks

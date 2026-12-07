@@ -918,6 +918,17 @@ describe("entry point", function()
       assert.is_true(boot.service_deps.settings_open())
     end)
 
+    --[[ A screen's command is typed into the chat line, and a press made
+         while that line is open is refused. The read is core's own raw one: a
+         verdict an interval old would type into a line just opened. ]]
+    it("reads the chat line raw, as core does, to refuse a typed opener's press", function()
+      assert.are.equal(boot.core_deps.chat_open, boot.service_deps.chat_open)
+      boot.chat_open = true
+      assert.is_true(boot.service_deps.chat_open())
+      boot.chat_open = false
+      assert.is_false(boot.service_deps.chat_open())
+    end)
+
     it("takes the members the crossbar no longer reads", function()
       for _, name in ipairs({
         "send_ipc",
@@ -928,7 +939,6 @@ describe("entry point", function()
       }) do
         assert.is_function(boot.service_deps[name], name .. " missing from the service")
       end
-      assert.is_nil(boot.service_deps.chat_open, "the service asks nothing of the chat line")
       for _, name in ipairs({ "send_ipc", "set_equip", "random", "get_key_items" }) do
         assert.is_nil(boot.ctxs.crossbar[name], name .. " still on the crossbar's ctx")
       end

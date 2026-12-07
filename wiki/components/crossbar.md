@@ -998,7 +998,7 @@ These are the same actions as the `//hud` commands under
 | `sneak` / `invisible` | the sneak and invisible ladders below. Both take the White Magic icon whichever rung fires, so the slot's face does not change with your subjob. |
 | `reraise` | the reraise ladder below, with the Reraise icon whichever rung fires |
 | `assist` | the game's `/assist` of the player `//hud assist <target>` named (below). In the binder it is **General > Assist**. |
-| `open <name>` | opens a game screen |
+| `open <name>` | opens a game screen (the list is under "What `open` can open" below) |
 | `jc <MAIN>/<SUB>` | changes job to that pair through the Windower **JobChange** addon (`//jc war/blm`), which must be loaded - without it the press does nothing but print "unknown command" in the console. You still have to stand near a Moogle (or a Nomad Moogle), as JobChange requires. The slot shows the main job's icon and the subjob as its label. In the binder it is **General > Job Change**, then a main job, then a subjob. All 22 jobs are listed whether you have unlocked them or not; JobChange refuses a locked one when you press it. A pair naming one job twice is refused. |
 
 **`warp`** walks a ladder and takes the first rung you have: the Warp or Warp
@@ -1109,12 +1109,36 @@ will still grey the slot for the minute.
 
 `//hud crossbar open` prints this list in game.
 
-Most of these are chat commands the game already has; `map` and `quests` have
-not been checked in a live client, and a wrong slash command fails silently.
-**`equipment` and `inventory` are the exceptions**: FFXI has no command for
-them, so those two press Ctrl+E and Ctrl+I for you. They stop working if you
-have rebound those keys in the game's own settings, and not every FFXI window
-can be opened this way.
+Most of these are chat commands the game already has. **`equipment` and
+`inventory` are the exceptions**: FFXI has no command for them, so those two
+press Ctrl+E and Ctrl+I for you. They stop working if you have rebound those
+keys in the game's own settings, and not every FFXI window can be opened this
+way. `quests` has not been checked in a live client, and a wrong slash command
+fails silently.
+
+The bar types a chat command into your chat line and presses Enter for you, so
+the command may show in the chat line for a moment. Three things follow from
+that:
+
+- **While your chat line is open, nothing is typed.** Typed into an open line,
+  the command would be added to whatever you had written there and sent as
+  chat. So a click on the slot, or a pad button bound straight to a screen
+  (Back, which opens the map), does nothing and says nothing until you close
+  the line. A slot's key or pad button is already idle then, as every slot is.
+  A typed `//hud crossbar open <name>` is never held back, so do not run one
+  from a key bind while you are writing a message.
+- **Text left in a chat line you closed is not checked.** If the game keeps
+  what you had written when you close the line without sending it, the command
+  would be added to it and sent. Whether the game keeps it has not been tried
+  in a live client.
+- **A game menu, a targeting arrow or another text box is not checked.** The
+  bar looks only at the chat line, so the command is typed all the same. This
+  has not been tried in a live client either. If the text reaches a chat line,
+  the game answers as it does when you type a command by hand. If it does not,
+  the Enter is pressed on whatever is open, so close it first.
+
+A `ct` slot whose line is exactly one of these commands (`ct satchel`,
+`ct map`) opens the screen the same way.
 
 ---
 

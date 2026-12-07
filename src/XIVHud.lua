@@ -796,9 +796,11 @@ local function master_level()
   return type(packet) == "table" and tonumber(packet["Master Level"]) or nil
 end
 
--- Whether the chat box has focus, for the crossbar's chat guard. Runs on
--- every key event inside a guarded handler, so it must be nil-tolerant by
--- construction - an input spike once died on exactly this call unguarded.
+-- Whether the chat box has focus: for the keys' chat guard, and for the
+-- action service, which types no opener's command into an open chat line.
+-- Runs on every key event inside a guarded handler, so it must be
+-- nil-tolerant by construction - an input spike once died on exactly this
+-- call unguarded.
 --[[ Deliberately NOT through the player service: this is asked on every key
      event to decide whether a key belongs to the game's chat box or to the
      crossbar, and a verdict up to an interval old would swallow the first
@@ -954,6 +956,9 @@ local action_service = step("building the action service", function()
     settings_open = function()
       return core.config_active()
     end,
+    -- Raw, as core's is: a screen's opener is typed into the chat line, and
+    -- a verdict an interval old would type into a line that had just opened.
+    chat_open = chat_open,
     config = function()
       return core and core.config() or nil
     end,

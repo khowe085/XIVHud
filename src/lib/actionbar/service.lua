@@ -610,6 +610,12 @@ local function new(deps)
     return deps.layout_active ~= nil and deps.layout_active() == true
   end
 
+  -- Asked raw at each press. With nothing to ask, the chat line reads as
+  -- closed: a wiring slip must not turn every screen's opener into a refusal.
+  local function chat_open()
+    return deps.chat_open ~= nil and deps.chat_open() == true
+  end
+
   --[[ Whether `//hud config`'s window is open. Asked rather than told, as
        layout mode is: the window is core's, and a flag kept here would be a
        second opinion of whether it is open. Not an `editing` owner either -
@@ -1208,6 +1214,16 @@ local function new(deps)
     end
     note_assist(record, opts.from)
     local plan, hint = actions.resolve(record, self.draw_state())
+    --[[ A line typed into the chat line is added to whatever is already
+         there, and its Enter would send the lot as chat. So a press made
+         with the chat line open sends nothing and says nothing (Kevin,
+         2026-12-06) - before the queue hears of it, a press that sent
+         nothing being no send of the bar's. The debug log alone keeps it,
+         as it keeps every press the bar swallows. ]]
+    if plan ~= nil and plan.typed and chat_open() then
+      queue.note(("swallowed %s %s, the chat line is open"):format(record.type, record.action))
+      return
+    end
     if plan ~= nil and plan.kind == "command" then
       local pressed, command = plan.held_as or record, plan.command
       -- A cursor the queue opens is walked at OK, where its recast is known.
@@ -1231,7 +1247,11 @@ local function new(deps)
   -- A built-in by name from the console (`draw`, `mr`, `sneak`, `invisible`,
   -- `reraise`, `assist`, `open <name>`). Answers a hint for a name or argument it
   -- cannot run, nil when the press went - or was refused in words already
-  -- said.
+  -- said. A typed `open` is never refused for an open chat line ("Never refuse
+  -- it", Kevin, 2026-12-05): typed into the chat line, the line that carried
+  -- it has just been sent, and the chat line may still read as open while
+  -- this runs. Run from a bind or a macro while a message is being written,
+  -- it is typed onto that message - open, and his call.
   function self.builtin(name, arg)
     local record = { type = type(name) == "string" and name:lower() or name, action = arg }
     -- Before the plan: a press with no target to go at is a press all the same.
