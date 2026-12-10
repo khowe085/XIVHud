@@ -1125,17 +1125,22 @@ that:
   chat. So a click on the slot, or a pad button bound straight to a screen
   (Back, which opens the map), does nothing and says nothing until you close
   the line. A slot's key or pad button is already idle then, as every slot is.
-  A typed `//hud crossbar open <name>` is never held back, so do not run one
-  from a key bind while you are writing a message.
-- **Text left in a chat line you closed is not checked.** If the game keeps
-  what you had written when you close the line without sending it, the command
-  would be added to it and sent. Whether the game keeps it has not been tried
-  in a live client.
+  `//hud crossbar open <name>` is held back the same way, so one run from a
+  key bind, a macro or the Windower console does nothing while you are writing
+  a message. That has not been tried in a live client. Neither has the same
+  line typed into the chat line itself since: if the game still counts your
+  chat line as open while that line is being run, it will do nothing.
+- **A chat line you closed with Escape is empty.** The first Escape clears
+  what you had written and the second closes the line, so no text is left for
+  the command to be added to.
 - **A game menu, a targeting arrow or another text box is not checked.** The
-  bar looks only at the chat line, so the command is typed all the same. This
-  has not been tried in a live client either. If the text reaches a chat line,
-  the game answers as it does when you type a command by hand. If it does not,
-  the Enter is pressed on whatever is open, so close it first.
+  bar looks only at the chat line, so the command is typed all the same. With
+  a targeting arrow up, or the magic list open, the command is sent and the
+  game refuses it, so nothing opens. Other menus and other text boxes have not
+  been tried in a live client.
+  If the text reaches a chat line, the game answers as it does when you type a
+  command by hand. If it does not, the Enter is pressed on whatever is open, so
+  close it first.
 
 A `ct` slot whose line is exactly one of these commands (`ct satchel`,
 `ct map`) opens the screen the same way.

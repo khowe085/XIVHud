@@ -50,8 +50,8 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
      appearance cannot diverge; resolve_builtin() is the command frontend's
      name -> record step. Adding a built-in is one BUILTINS entry both pick
      up. An opener fires at once, and from any hold state. A typed one
-     (typed_command, below) is refused on a press made with the chat line
-     open, which the action service asks; the typed verb never is. Where a
+     (typed_command, below) is refused with the chat line open, as a press
+     and as the typed verb alike, which the action service asks. Where a
      modifier is still down when an opener's keys arrive - a hotbar chord's
      Ctrl, Alt or Shift, or a crossbar slot reached under Ctrl and Alt - no
      live client has been asked what an injected chord, or a typed line and
@@ -212,7 +212,8 @@ end
 
      Typed keys are added to whatever an open chat line already holds, and
      the Enter would send the lot as chat, so the plan is marked `typed` and
-     the action service sends nothing for a press made with that line open. ]]
+     the action service sends nothing for one made with that line open, a
+     press or the typed verb. ]]
 local TYPE_SETTLE = 0.1
 local ENTER_HOLD = 0.1
 

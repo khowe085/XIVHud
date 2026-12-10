@@ -1197,6 +1197,21 @@ local function new(deps)
     end
   end
 
+  --[[ A line typed into the chat line is added to whatever is already
+       there, and its Enter would send the lot as chat. So a typed plan made
+       with the chat line open sends nothing and says nothing (Kevin,
+       2026-12-06 for a press; 2026-12-09 for the typed verb, which run from
+       the console sent his draft with /map on its end). The debug log alone
+       keeps it, as it keeps every press the bar swallows. Answers whether
+       the plan was swallowed. ]]
+  local function swallowed_by_chat(plan, record)
+    if plan == nil or not plan.typed or not chat_open() then
+      return false
+    end
+    queue.note(("swallowed %s %s, the chat line is open"):format(record.type, record.action))
+    return true
+  end
+
   --[[ A bar's press, whatever pointed at it - a key or a click. `record` is
        the bar's resolved binding (nil for an empty slot, which is silent);
        `opts.flash` is called before the send, and `opts.from` names what
@@ -1214,14 +1229,9 @@ local function new(deps)
     end
     note_assist(record, opts.from)
     local plan, hint = actions.resolve(record, self.draw_state())
-    --[[ A line typed into the chat line is added to whatever is already
-         there, and its Enter would send the lot as chat. So a press made
-         with the chat line open sends nothing and says nothing (Kevin,
-         2026-12-06) - before the queue hears of it, a press that sent
-         nothing being no send of the bar's. The debug log alone keeps it,
-         as it keeps every press the bar swallows. ]]
-    if plan ~= nil and plan.typed and chat_open() then
-      queue.note(("swallowed %s %s, the chat line is open"):format(record.type, record.action))
+    -- Before the queue hears of it: a press that sent nothing is no send of
+    -- the bar's.
+    if swallowed_by_chat(plan, record) then
       return
     end
     if plan ~= nil and plan.kind == "command" then
@@ -1247,11 +1257,8 @@ local function new(deps)
   -- A built-in by name from the console (`draw`, `mr`, `sneak`, `invisible`,
   -- `reraise`, `assist`, `open <name>`). Answers a hint for a name or argument it
   -- cannot run, nil when the press went - or was refused in words already
-  -- said. A typed `open` is never refused for an open chat line ("Never refuse
-  -- it", Kevin, 2026-12-05): typed into the chat line, the line that carried
-  -- it has just been sent, and the chat line may still read as open while
-  -- this runs. Run from a bind or a macro while a message is being written,
-  -- it is typed onto that message - open, and his call.
+  -- said, or in none: a typed `open` is swallowed under an open chat line as
+  -- a press is.
   function self.builtin(name, arg)
     local record = { type = type(name) == "string" and name:lower() or name, action = arg }
     -- Before the plan: a press with no target to go at is a press all the same.
@@ -1259,6 +1266,9 @@ local function new(deps)
     local plan, hint = actions.resolve_builtin(name, arg, self.draw_state())
     if plan == nil then
       return hint
+    end
+    if swallowed_by_chat(plan, record) then
+      return nil
     end
     if not delay_travel(record, plan) then
       execute(plan, hint)

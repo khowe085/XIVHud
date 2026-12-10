@@ -2510,9 +2510,9 @@ describe("the action service", function()
        with the chat line open sends nothing and says nothing (Kevin,
        2026-12-06: "I don't want this to accidentally get sent in game chat
        .... add a silent refusal if the the chat input is already open"). The
-       typed verb is never refused ("Never refuse it", Kevin, 2026-12-05): the
-       line that carried it has just been sent, and the chat line may still
-       read as open while its handler runs. ]]
+       typed verb is refused the same way (Kevin, 2026-12-09, "Refuse at
+       once"): run from the console with a draft in the chat line, it sent
+       the draft with /map on its end. ]]
   describe("a screen's opener and the chat line", function()
     local MAP = { type = "open", action = "map" }
     local MAP_TYPED = "type /map;wait 0.1;setkey enter down;wait 0.1;setkey enter up"
@@ -2587,12 +2587,42 @@ describe("the action service", function()
       assert.are.same({ "input /wave" }, env.commands)
     end)
 
-    it("never refuses the typed verb", function()
+    it("types the screen's command for the typed verb", function()
       local service, env = world()
-      env.chat_open = true
       assert.is_nil(service.builtin("open", "map"))
       assert.are.same({ MAP_TYPED }, env.commands)
       assert.are.same({}, env.chat)
+    end)
+
+    it("sends nothing and answers nothing for the typed verb with the chat line open", function()
+      local service, env = world()
+      env.chat_open = true
+      assert.is_nil(service.builtin("open", "map"))
+      assert.are.same({}, env.commands)
+      assert.are.same({}, env.chat)
+    end)
+
+    it("says so for the typed verb in the debug log alone", function()
+      local service, env = world()
+      env.config.queue = "debug"
+      env.chat_open = true
+      service.builtin("open", "map")
+      assert.is_truthy(logged(env):find("swallowed open map, the chat line is open", 1, true))
+      assert.are.same({}, env.chat)
+    end)
+
+    it("leaves the typed verb's chorded screens alone with the chat line open", function()
+      local service, env = world()
+      env.chat_open = true
+      assert.is_nil(service.builtin("open", "inventory"))
+      assert.are.same({ INVENTORY_CHORD }, env.commands)
+    end)
+
+    it("types the verb where nothing can say whether the chat line is open", function()
+      local service, env = world({ no_chat_open = true })
+      env.chat_open = true
+      assert.is_nil(service.builtin("open", "map"))
+      assert.are.same({ MAP_TYPED }, env.commands)
     end)
 
     it("types it where nothing can say whether the chat line is open", function()
