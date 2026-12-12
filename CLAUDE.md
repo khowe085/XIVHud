@@ -1005,8 +1005,30 @@ player's own killing blow, the bar reading free in mid-weaponskill. The message 
 for every one of the 44 real ones, other players' kills among them (859 deaths
 reported). `debug` writes each death the game reports (`fell <id>, message
 <n>`) and who an unanswered weaponskill left for, so a log can set the two side
-by side. Weaponskills
-alone: a Raise is aimed at a corpse, and a cast cut short has its interrupt. A
+by side. **A spell sent at a monster stops waiting the same way** (Kevin, 2026-12-11:
+"yes, build both"). Four in his runs of 2026-12-09 and 12-10 were sent at a monster that
+was dead, or that died before the cast began; none was answered, and each held the bar
+its cast time and 0.8s - 8.3s behind a Fire V, the next Fire V held with it. So an
+unanswered spell aimed at a monster ends its wait when the game says that monster fell
+(`the target died, no answer to come`; one left to run out its wait says `no answer to
+the last send, a spell at <id>`), whoever sent it: at a death reported less than three
+seconds before the spell left, since a press made ahead of the game's word leaves after
+it (as 14 of the 44 weaponskills sent at a corpse over one weekend did), or less than two
+seconds after. **No other death ends a spell's wait** (both bounds from review,
+2026-12-11, and kept by Kevin the day after: "Keep the bounds"), where a
+weaponskill's still ends by any death remembered. An older one, because a monster may be
+up again under its id inside the 30s - an NM popped again, a pet called again - and is
+answered: freed at once, the bar would send the next tap of a mash into a cast that is
+starting, whose refusal GearSwap takes for the cast's end. A later one, because a spell
+still unanswered two seconds after it left has most likely started, its start lost to
+lag, which is what a spell's longer wait is for: the game interrupts that cast itself,
+and freed at the death the bar would send a held press ahead of the interrupt. So a
+spell sent at a corpse more than three seconds old holds the bar its cast time, as it
+always did. A monster's alone, which here is any id from 0x01000000 up - an NPC's, a
+pet's and a Trust's with it - so a Raise at a fallen player is waited on as ever; and
+only until the spell starts, a cast cut short having its interrupt. **Unverified in a
+live client** (row 64 of the plan), as is that the game never answers such a spell,
+which rests on those four. A
 target the game has said nothing of reads as alive. **A weaponskill pressed within three
 seconds of the game saying its target fell goes nowhere** (Kevin, 2026-11-16; two seconds
 until 2026-11-18), judged at the press
@@ -1027,7 +1049,14 @@ GearSwap). The last mob of a pull leaves the target on its corpse, so that mash 
 when the player stops, and two seconds had 0.24s to spare (Kevin, 2026-11-18: "Yes,
 both"). From three seconds on the
 press goes as it always did; held instead, it is still dropped at the release while
-the death is remembered. Weaponskills alone, and where nothing can say who a press is
+the death is remembered. **A spell pressed at a monster is judged the same way** (Kevin,
+2026-12-11, with the rule above): inside those three seconds it goes nowhere, at the
+press and at a cursor's OK, with the same line in `debug`. Three of the four spells above
+were pressed or OK'd 0.02 to 1.82s after the death. From three seconds on it goes out
+and is waited on as it always was. A spell at a fallen player goes as ever, and so does
+an ability at anything; `lost_on_a_corpse` in `queue.lua` is the one test this rule, the
+wait's end and the held press's drop all ask. **Unverified in a live client** (row 64).
+Where nothing can say who a press is
 aimed at (`<ft>`, `<pN>`, a slot bound with no target) it goes as before.
 With the table gone a death the game sends no message for is never seen; whether a
 chat filter on other players' battle messages withholds one is unverified (Kevin's

@@ -727,7 +727,7 @@ start bracket the true lock. Every line is in `debug.log`.
 | 39 | Start a ranged attack on a mob that dies before the shot | Whether an interrupt or a finish follows the `start ranged`, or nothing for 30s | Whether a ranged start needs the dead-target rule too (review, 2026-11-12) |
 | 40 | With 1000 TP, press a weaponskill slot under Amnesia, and again stunned or asleep | `swallowed <name>, amnesia` (or `stun`, `sleep`), no `out weaponskill`, and no `Abort:` line in chat | That the press no longer reaches GearSwap. Failed on `dd6753a` (2026-11-12): three stuns were never seen, asked of the client's list. The `0x063` is read since, and `(not in the client's list)` after the status says the client's list still lacks it, `(in the client's list, where ipairs does not reach)` that it holds it off its array. Confirmed on `a93e3ec` (weekend of 2026-11-14): 211 swallowed, none through, and neither note was ever written. Again on `b6714b3` (2026-11-17): 114 swallowed, and no `Abort:` for a weaponskill in chat. On 2026-12-11 (DRK, Apollyon): 34 swallowed under stun, amnesia and sleep. What the rule cannot reach is a weaponskill that has already left: four sent as a sleep or a stun landed drew no answer, and each held the bar its 2s (20:28:36, 21:32:14, 22:29:17 and 22:47:05, the first `swallowed ..., sleep` or `stun` line 0.33 to 1.19s after the send) |
 | 41 | Mash a weaponskill slot through a lock while the party kills the mob, then stop pressing | `dropped <name>: the target died`, and no `out weaponskill` at the corpse | The held drop, and that the game's death messages reach the client for someone else's kill. Confirmed on `a93e3ec` (weekend of 2026-11-14): an Expiacion dropped, and 859 `fell` lines, others' kills among them |
-| 42 | OK a Sleepga's cursor on a mob during a lock, and have the mob die before the lock ends | `dropped Sleepga: the target died`, and the next Sleepga goes at once | The held drop for a spell, and that a monster's id is never under 0x01000000. Seen once on `a93e3ec` (weekend of 2026-11-14), a Dia III, dropped rightly. **Not covered, and open (2026-12-11): a spell that is not held.** Sent at a monster the game has said fell, or one that dies before the cast starts, it draws no answer and the bar waits out `cast_time` + 0.8s. Four in two runs: an Anvil Lightning pressed 1.82s after its target fell (2026-12-09 20:57:13, 6.8s), an Absorb-TP whose target fell 0.58s after it left (20:24:44, 2.0s), a Dispel OK'd 0.02s after its target fell (2026-12-10 23:37:25, 3.8s) and a Fire V OK'd 0.61s after (23:52:37, 8.3s). Behind that Fire V a second Fire V, OK'd on a live mob 3.5s later, was held 3.6s and then replaced by a Frazzle III; he was silenced before either went. Kevin's call: whether such a spell should go nowhere within the three seconds a weaponskill does, and its wait end at the death as a weaponskill's does |
+| 42 | OK a Sleepga's cursor on a mob during a lock, and have the mob die before the lock ends | `dropped Sleepga: the target died`, and the next Sleepga goes at once | The held drop for a spell, and that a monster's id is never under 0x01000000. Seen once on `a93e3ec` (weekend of 2026-11-14), a Dia III, dropped rightly. **Not covered until 2026-12-11: a spell that is not held.** Sent at a monster the game has said fell, or one that dies before the cast starts, it draws no answer and the bar waits out `cast_time` + 0.8s. Four in two runs: an Anvil Lightning pressed 1.82s after its target fell (2026-12-09 20:57:13, 6.8s), an Absorb-TP whose target fell 0.58s after it left (20:24:44, 2.0s), a Dispel OK'd 0.02s after its target fell (2026-12-10 23:37:25, 3.8s) and a Fire V OK'd 0.61s after (23:52:37, 8.3s). Behind that Fire V a second Fire V, OK'd on a live mob 3.5s later, was held 3.6s and then replaced by a Frazzle III; he was silenced before either went. None in the run of 2026-12-11, where no spell was pressed at a fallen target. Asked whether such a spell should go nowhere within the three seconds a weaponskill does, and its wait end at the death as a weaponskill's does, Kevin (2026-12-11): "yes, build both" - row 64 |
 | 43 | With the party full, let AutoTrust cast a Trust, and another with enmity held | `refused, system message 298 (param <n>)` for the full party and `300` for the enmity, each right after the `out spell`, and a press held behind it goes at once. `no spell was waiting` after one means it freed nothing. 296 or 297, should either come, reads the same | That these are what the game sends and free the bar, and that 298 and 300 are those two lines, as LandSandBoat's table has them. Not seen on `b6714b3` (2026-11-17): no Trust was refused. 298 seen once on `3c91c54` (2026-11-24, 23:14:23): a Trust cast with five out drew it 0.23s after the `out spell`, with "You have called forth your maximum number of alter egos." in chat, and the wait ended there. Twice more on `15738b7` (2026-11-25, 23:07:16 and 23:07:18), 0.57 and 0.59s after GearSwap's own Joachim left. 300 and the other four are not seen |
 | 44 | Mash a weaponskill slot on a mob as it dies, and keep mashing until the next one is targeted | `swallowed <name>, the target died (<id> fell <n>s ago)` for each press in the three seconds after that mob's `fell` line, no `out weaponskill` at it then, and the first press on the next target goes | The press at a fallen target (2026-11-16), and that nothing alive is taken for one. Confirmed at two seconds on `b6714b3` (2026-11-17): 52 presses swallowed over 11 deaths and no `out weaponskill` at a corpse the game had reported, the ages 0.00 to 1.76s. Three seconds since (2026-11-18): an `out weaponskill` at a corpse later than that, with `the target died, no answer to come` after it, is one the window missed. At three seconds on `3c91c54` (2026-11-25): 41 swallowed, the ages 0.01 to 1.77s, and the nine that left at a corpse all left in the frames around its `fell`. On 2026-12-11 (DRK): 220 weaponskill presses at a `<t>` the game had said fell, the ages 0.01 to 2.19s (five of Origin's 212 past two seconds), every one swallowed - 217 for `no TP`, which is asked first, and three as `the target died` - and no weaponskill left at a corpse |
 | 45 | With Auto Buff Mode on and a buff down, mash a weaponskill slot from its own lock on, and again with Berserk, Warcry or Aggressor ready | `out spell <buff>` and `standing aside for spell <buff>`, `hold` lines through that cast and the first of its lock, then in the lock's last second `not held: <name>, standing aside` and an `out`, each `refused` until one `start`s, and `no longer standing aside: the bar's own went`, with no second `out` of GearSwap's before that start. With a buff ready the first `out` is the buff's, and `out weaponskill` follows it by 1.1s and starts | Standing aside (2026-11-22). That a mash has a press in the last second ahead of GearSwap's next cast, that the press holds that cast back, and that the WS buff's second send lands after the lock. Unverified. Not exercised on `524150f` (2026-11-23): it stood aside 11 times, for items used by hand, Erratic Flutter, Cocoon and Unbridled Learning, each ending at `nothing is busy`, and no press came in a last second. In a Sortie the same night it let its first press go, a Silence OK'd in the last second of the lock after a Fire Kevin cast from the game's menu: refused, and cast again by hand 3s later, with nothing automatic sending. Exercised on `3c91c54` (2026-11-24): 13 presses let go, nine went, three refused (one by the lock, a weaponskill 1.73s after a spell's finish) and one lost its target; the WS buff's second send landed after the lock and started twice. That the press holds GearSwap's next cast back is not shown either way. Later that night, with GearSwap handling nothing (row 49): 12 let go, seven weaponskills started, one was refused 2.15s after an interrupted spell ("Unable to use weapon skill."), and four never left the client. On 2026-11-25, still `3c91c54`: six let go after a Stonega cast from outside the bar, four went and two Sleepga OKs were refused (sent 2.03 and 2.12s after its finish), the first single presses thrown away; and three Cure IVs each waited 3.4 to 3.9s behind a Trust GearSwap summoned 0.14 to 0.20s ahead of the release, none of them pressed in a last second while it stood aside. On `15738b7` (2026-11-25): one let go, a Black Halo 2.63s into a lock, which started; later that night four Guillotines, one started and three refused by the lock (sent 1.89, 2.38 and 2.42s after a spell's finish), each going on the mash's next press 0.5 to 1.7s later. On 2026-11-26, still `15738b7`: three let go, a Guillotine and a Drain II starting and an Absorb-ACC refused (sent 2.28s after a Sleep II's finish), which went on his next press 0.72s later. On `b7499d0` that evening: one let go, an Expiacion, which started. On `f9fabbc` (2026-12-02): 17 let go. Six were cursor spells, Silence five times and Break once, each OK'd 1.75 to 2.40s after a Fire cast from outside the bar: all six refused (message 17) and each cast on a second cursor 2.0 to 2.9s later. Eleven were weaponskills (Expiacion ten, Savage Blade one): five started (sent 1.85 to 2.67s after the last finish, and 0.56s after an item's), three were refused by the lock (1.83, 1.91 and 2.14s after the last finish), one for sight, one lost its target and one was answered by GearSwap's buff. On `6f1e473` (2026-12-08, BLU): five let go, all Expiacion: two started, two were refused by the lock (sent 1.73 and 1.93s after a spell's finish, each going on a later tap), and one was answered by GearSwap's Berserk, itself refused by the lock, the weaponskill going on the tap after. On `6f1e473` (2026-12-09, DRK then BLU): six let go: three started (Shadow of Death 2.67s after a spell's finish, a Stun 2.24s after a weaponskill's, Expiacion 2.65s after a finish that was counted and never came), two were refused by the lock (Shadow of Death 2.49s after a spell's finish, the Stun's first tap 1.52s after the weaponskill's), each going on a later tap, and one lost its target. None on `1b93391` that night (Sortie, RDM), where what left from outside the bar was 15 items and seven spells. On `1b93391` (2026-12-10, DRK, BLU, RDM): four let go: three started (Cocoon 2.67s after a spell's finish, Expiacion 2.38 and 1.85s after one), and one was refused by the lock and lost, a single press of Erratic Flutter 2.46s after a spell's finish, not pressed again. On 2026-12-11 (DRK): five let go: Origin twice and Entropy 0.10 to 0.14s after an ability's finish, each started; an Absorb-ACC 2.60s after a spell's, started; and a single Endark II 2.37s after a spell's finish, refused by the lock and pressed again 2.3s on |
@@ -749,6 +749,7 @@ start bracket the true lock. Every line is in `debug.log`.
 | 61 | With the queue in `debug`: cast a spell from the game's menu, then press a cursor slot and OK it 1.7 to 2.6s after that cast lands, inside the last second of its wait (an OK sooner is held on any build). Then the same with GearSwap's automatic casts on and one due | `OK <name> at <id>` and `hold <name>`, with no `not held: <name>, standing aside`; then `lock over`, `release <name> after <n>s` and an `out spell` that starts, on the one OK. With an automatic cast due: its `out` just ahead of the lock's end, and the release after that cast's own lock | A cursor's OK held where the bar stands aside (2026-12-03). That a pick OK'd in the last second after a menu cast goes at the lock's end, where six of six let go there were refused, and how long one waits behind GearSwap's own casts. Seen on `d1864ef` (2026-12-03): two Silence picks OK'd with 0.50 and 0.59s of a menu Fire's lock left, each `hold Silence`, `lock over`, `Silence aimed at <lastst>`, `release Silence after 0.51s` and `0.61s`, and cast on the one OK. Not seen: one behind an automatic cast |
 | 62 | With the queue in `debug`, hold a spell or an ability through a weaponskill's lock, many times over | `release <name>` and its `out` 2.42 to 2.44s after the weaponskill's finish, then a `start` or a `finish` and no `refused, message 17` or `88` | Whether `weaponskill` at 2.4 is past the game's own lock. Three releases were refused there on 2026-12-11 (DRK, Apollyon, `83541 bytes`), the first refusals at a lock's end since the lengths were set: Last Resort 2.42s after Origin's finish (message 88, 20:44:36) and Absorb-TP 2.43s after it twice (message 17, 20:47:11 and 22:32:32), each pressed again two to three seconds on. The other 49 releases 2.42 to 2.44s after a weaponskill's finish were taken. In two of the three the weaponskill's start and finish packets came in one frame, as they did for ten of the 52 (and for 102 of the run's 489 weaponskills, against 28 of 231 the night before), which is too few to say that is the cause |
 | 63 | With the queue in `debug`, use Weapon Bash from the bar (or a Jump, or Shield Bash), then run a macro's spell or ability half a second on | Whether `finish weaponskill, lock 2.40s` follows the `out ability`, and whether the macro's send inside those 2.4s is taken or refused | An ability whose finish comes as a category 3 packet locks the bar as a weaponskill does: `FINISH_KINDS` reads the category alone. Seen on 2026-12-11: `out ability Weapon Bash`, then `finish weaponskill, lock 2.40s` with no start before it, three times (21:17:02, 21:26:35 and 21:40:58), and a Dread Spikes pressed 1.38s after the second was held 1.02s to that lock's end. How long the game locks after one is not known, nothing having left inside those 2.4s; an ability's lock is 0.5s |
+| 64 | With the queue in `debug`: (a) press a `<t>` nuke slot, and OK a `<stnpc>` one, in the second or two after its mob dies; (b) press one more than three seconds after, the corpse still targeted; (c) cast one at a mob the party kills before the cast begins; (d) press a Raise slot at a player who has just fallen | (a) `swallowed <name>, the target died (<id> fell <n>s ago)`, no `out spell`, and the next press going at once. (b) `out spell`, no `the target died` line, and `no answer to the last send, a spell at <id>` when its cast time and 0.8s have run - or a `start spell` or a `refused`, if the game answers one after all. (c) `out spell`, `fell <id>`, `the target died, no answer to come`, and what was held behind it released there. (d) `out spell` and its `start`, as ever | A spell at a monster that has died (2026-12-11). That a spell pressed at a monster's corpse is not sent, that one already gone stops holding the bar at the death, that a death more than three seconds old ends no wait, and that a Raise is untouched. Whether the game ever answers such a spell - four of four drew nothing - is what (b) would show, and how often a spell is pressed at a corpse that old, which is what the three-second bound on the wait gives up |
 
 ## The finish backstop, bounded (Kevin, 2026-11-06)
 
@@ -3139,3 +3140,118 @@ round, and a second reviewer read the limit with them on 2026-12-05 and found it
   They quote him now.
 - A `ct` or `ex` slot that opens a bag screen (`ct satchel`) was not held, the addon
   not reading such a line for what it does. Moot, the hold having gone.
+
+## A DRK night in Apollyon (Kevin, 2026-12-11, 18:23 to 23:00)
+
+The same `debug.log` carried on from the night before with no SHA line: one load at
+18:09, `queue.lua 83541 bytes` (so `db5ec23`, `6f1e473` or `1b93391`), 11,268 lines,
+DRK/SAM in Apollyon, still in play when the log was copied. No new dump.
+
+- 229 releases. Three were refused by the lock, all at the end of a weaponskill's 2.4s
+  (row 62), the first refusals at a lock's end since the lengths were set. Three more
+  were refused for range, and two weaponskills drew no answer.
+- Six of the bar's sends went unanswered and none was at a corpse: four weaponskills
+  that left as a sleep or a stun landed (row 40), an Absorb-ACC under a stun, and one
+  sent 0.3s after the game refused the first for silence.
+- Nothing went twice off a mash: 381 taps dropped at a finish and 56 `a repeat (lock
+  ...)` (row 59). Sekkanoki 19 times, 15 of them Origin once and then Entropy, and no
+  `TP unspent` line (rows 59 and 60).
+- 220 weaponskill presses at a fallen target, every one swallowed (row 44). No spell
+  was pressed at one.
+- Five presses let go where the bar stood aside, one of them refused and lost (row 45).
+- Weapon Bash's finish locks the bar as a weaponskill's does (row 63).
+- GearSwap aborted 15 presses in chat: six for a status (stun, amnesia, sleep), eight
+  for a recast and one for MP.
+
+## A spell at a monster that has died (Kevin, 2026-12-11)
+
+Four spells in the logs of 2026-12-09 and 12-10 were sent at a monster that was dead,
+or that died before the cast began (row 42). None was answered - no start and no
+refusal - and each held the bar its listed cast time and 0.8s: 2.0s for an Absorb-TP,
+3.8s for a Dispel, 6.8s for an Anvil Lightning, and 8.3s for a Fire V with the next
+Fire V held behind it. A weaponskill had three rules for a dead target and a spell had
+one of them, the held press dropped at its release. Asked whether to build the other
+two for a spell, Kevin: **"yes, build both."**
+
+Built, in `queue.lua`:
+
+- **At the press and at a cursor's OK**, a spell aimed at a monster the game said fell
+  less than three seconds ago goes nowhere, as a weaponskill does: `at_the_fallen`,
+  with the same `CORPSE_SECONDS` and the same line in `debug` (`swallowed <name>, the
+  target died (<id> fell <n>s ago)`).
+- **A spell that has left and is unanswered stops waiting when its monster is reported
+  dead**: `on_outgoing` keeps the target of a spell aimed at a monster as it keeps a
+  weaponskill's, with when it left, and `target_died` ends the wait for either (`the
+  target died, no answer to come`), whoever sent it. One that runs out its wait says
+  `no answer to the last send, a spell at <id>`.
+- **Only a death reported less than three seconds before the spell left, or less than
+  two seconds after, ends that wait** (`unanswerable`). The three seconds before are
+  for a press made ahead of the game's word, which leaves after it: 14 of the 44
+  weaponskills sent at a corpse over the weekend of 2026-11-14 went that way. An older
+  death ends nothing: a spell sent at a corpse more than three seconds old holds the
+  bar its cast time, as it always did. Nor does a later one: a spell still unanswered
+  two seconds after it left (`ANSWER_BACKSTOP`, which is all anything but a spell is
+  waited on) has most likely started with its start lost, and the game interrupts
+  that cast itself. A weaponskill's wait still ends by any death remembered, as it
+  has since 2026-11-16.
+- One test for all three rules, `lost_on_a_corpse`: a weaponskill at any target, a
+  spell at a monster's alone. A monster's is any id from 0x01000000 up, so an NPC's, a
+  pet's and a Trust's with it, as the held press's drop has read it since 2026-11-12.
+  A Raise at a fallen player is sent, waited on and released as ever, and an ability
+  is still the game's to refuse.
+
+What it does not do: a spell that has STARTED is left alone when its target dies, the
+game sending an interrupt for one. And a press made before the game's word of the
+death still leaves; the second rule is what frees the bar behind it.
+
+What it costs: a spell pressed at a monster the game called dead, and which is up
+again under the same id inside three seconds without having acted, is not sent - the
+weaponskill rule's own cost - and one that left for such a monster is freed while its
+cast is starting, so the next tap of a mash goes out into the cast and is refused,
+which GearSwap takes for the cast's end.
+
+**The two bounds on the wait came of review, narrower than what Kevin had said yes
+to, and he kept them** (2026-12-12, asked whether to keep them or end the wait by any
+death in the last 30 seconds: "Keep the bounds"). The first build ended a spell's wait
+by any death still remembered, thirty
+seconds, as a weaponskill's is. Review's note on it: a monster back up under its id
+inside that - an NM popped again, a pet called again - is answered, so the bar was
+freed for a cast that was starting; and past three seconds every tap of a mash at a
+corpse left the client, where one had and the rest were `already going`. Neither had
+been asked of Kevin, and the four spells he was shown are all inside three seconds, so
+the bound is the smallest build that covers them. What it gives up: a spell sent at a
+corpse more than three seconds old still holds the bar its cast time. No log has one;
+the 220 weaponskill presses at a fallen target on 2026-12-11 all came inside 2.19s.
+
+The second bound came of the second review. A spell is waited on for its cast time
+and 0.8s so that one whose START lag lost still has its finish taken for its own
+(2026-11-06). Kill its target mid-cast and the death's word used to change nothing:
+the interrupt came, answered the send and began its lock. Ended at the death, the
+wait would let a held press go ahead of that interrupt, to be refused. A spell that
+never started has its death inside the send's own round trip - 0.58s after it left
+was the latest of the four - so a death two seconds or more after it left ends
+nothing. What that leaves: a start lost AND the target killed inside two seconds of
+the send, where the bar is still freed ahead of the interrupt.
+
+Specs: 33 added and two changed. The two changed pinned what this overturns, and both
+were written on this branch (`dd6753a` and `b6714b3`): the spec that a spell's answer
+is waited out with its target dead used a monster's id and uses a player's now, and
+`leaves a spell pressed at a fallen monster to the game` says it of an ability. The
+mutation pass has 26, and two lived until a spec was written for each, both older than
+this change: the id's bound at 0x01000000, unpinned since 2026-11-12, and which line
+`debug` writes when a death's word comes in the frame a wait runs out.
+
+**Unverified in a live client**: all of it (row 64), and that the game never answers a
+spell sent at a dead monster, which rests on those four.
+
+Review was clean on each of three rounds, a fresh reviewer each time, and its optional
+notes changed the build twice: the three-second bound after the first round and the
+two-second one after the second, above. Two notes were left as they are:
+
+- A `tier=auto` spell pressed or OK'd at a fallen monster walks its tiers before it is
+  swallowed, so `debug` can write a step-down line and then `swallowed` under the
+  lower tier's name. Nothing is sent either way.
+- The two bounds share their constants with the press's window and the answer's wait
+  (`CORPSE_SECONDS`, `ANSWER_BACKSTOP`), so a change to either moves both. The press's
+  window and the wait's lower bound have to agree: a press let through three seconds
+  after a death must not have its wait ended by that same death.

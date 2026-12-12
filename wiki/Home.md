@@ -364,6 +364,12 @@ off, every press goes at once and the game decides.
   corpse, where the slot is aimed at `<t>`, `<bt>` or a cursor. Range is not
   checked: a weaponskill pressed out of range still goes, and the game answers
   it.
+- **Spells at a dead monster.** A spell pressed in the three seconds after the
+  game reports its target dead is not sent either, where that target is a
+  monster (or a pet, a Trust or an NPC) and the slot is aimed at `<t>`, `<bt>`
+  or a cursor: the game would not answer it, and the bars would wait out its
+  cast time for nothing. A spell aimed at a fallen player is sent as usual, so
+  a Raise goes.
 - **Targets.** A held press aimed at `<t>` or `<bt>` is for the target you
   had when you pressed, and with nothing targeted it is not held. It goes as
   you bound it while that target is still the one under `<t>` (or `<bt>`). If
@@ -378,7 +384,8 @@ off, every press goes at once and the game decides.
   is decided when you press OK rather than when you press the slot, so you can
   pick your target during a cast and press OK whenever you like. OK is then
   judged as a press is: a weaponskill under 1000 TP, one you cannot use, or
-  one aimed at a target the game has just reported dead sends nothing, an action
+  one aimed at a target the game has just reported dead sends nothing, nor
+  does a spell aimed at a monster it has just reported dead, an action
   whose recast outlasts the lockout by more than two seconds goes at once, and
   otherwise it is held or goes
   at once as the queue stands. Pressing another cursor slot while the arrow is
@@ -457,6 +464,15 @@ off, every press goes at once and the game decides.
   runs its course. A weaponskill held for a target that dies before it can
   go is dropped rather than sent at the corpse, and so is a held spell aimed
   at a monster that has died. A Raise held for a fallen player still goes.
+- **A spell whose target dies before it starts.** The game does not answer a
+  spell sent at a monster that is dead, or that dies before the cast begins.
+  The queue stops waiting for that answer as soon as the game reports the
+  death, and a held press goes at once. That holds for a death reported in
+  the three seconds before the spell left or the two seconds after. A spell
+  sent at a corpse older than that is waited on for its cast time, since the
+  monster may be back up, and a death that comes later most likely finds the
+  cast already started. A cast that had started is interrupted by the game as
+  usual, with the usual wait after it.
 
 If you use Selindrile's GearSwap files, leave their MiniQueue off.
 

@@ -50,7 +50,8 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
      recast too, bar one within NEAR_READY, which goes as it is and the game
      takes. A weaponskill under its TP goes
      nowhere, for want of anything to wait on, and so does one under a status
-     GearSwap would abort it on, or aimed at a target the game has just said fell. A
+     GearSwap would abort it on, or aimed at a target the game has just said fell,
+     as does a spell aimed at a monster it has just said fell. A
      cursor slot is judged the same way at OK, when its command is really sent,
      rather than at the press. A held weaponskill or spell whose target has
      died since is dropped rather than sent at the corpse.
@@ -111,7 +112,8 @@ local LOCK_RANGE = { min = 0, max = 5, step = 0.1 }
      press with no packet at all, and the next press must not wait out an answer
      that cannot come. UNVERIFIED: a guess past the client's send cadence. ]]
 local LEAVE_BACKSTOP = 0.6
--- How long what left may go unanswered.
+-- How long what left may go unanswered, and how long after a spell left its
+-- target's death can still be why it never started (see unanswerable).
 local ANSWER_BACKSTOP = 2
 -- How long a cursor's token may go without its arrow's number.
 local ARROW_BACKSTOP = 2
@@ -322,13 +324,16 @@ local TRUST_REFUSALS = { [296] = true, [297] = true, [298] = true, [299] = true,
 local DEATHS = { [6] = true, [20] = true, [113] = true, [406] = true, [605] = true, [646] = true }
 -- How long a death is remembered: as long as a press can be held for it.
 local FALLEN_SECONDS = FINISH_BACKSTOP
---[[ How long after a death a weaponskill pressed at the corpse goes nowhere.
+--[[ How long after a death a weaponskill pressed at the corpse goes nowhere,
+     or a spell pressed at a monster's (see lost_on_a_corpse), and how old a
+     death may be for a spell sent at that monster to be given up as
+     unanswered (see unanswerable).
      Far short of the memory: a mob back up under its id inside that - an NM
-     popped again, one that reraises - would take no weaponskill from the bar
+     popped again, one that reraises - would take neither from the bar
      until it acted. It was 2 (Kevin, 2026-11-16) until a run on it: 52
-     presses came up to 1.76s after the death, nine of them past a second,
-     and the last mob of a pull leaves the target on the corpse (Kevin,
-     2026-11-18). ]]
+     weaponskill presses came up to 1.76s after the death, nine of them past
+     a second, and the last mob of a pull leaves the target on the corpse
+     (Kevin, 2026-11-18). ]]
 local CORPSE_SECONDS = 3
 -- An id from here up is a monster's, an NPC's or a pet's, never a player's.
 local FIRST_NPC_ID = 0x01000000
@@ -450,7 +455,10 @@ local function new(deps)
   local sent_left = false
   -- The id of the spell `sent_until` waits on, whose finish can come without its start.
   local sent_spell = nil
-  -- Who a weaponskill is aimed at: the one `sent_until` waits on, and the one started.
+  --[[ Whose death would leave the action `sent_until` waits on unanswered
+       (see lost_on_a_corpse), or nil: that target's id, the action's kind,
+       and when the action was seen leaving. And the id the weaponskill
+       started is aimed at. ]]
   local sent_target, acting_target = nil, nil
   local finished_at = nil
   -- The buffs the last 0x063 listed, or nil before one has come.
@@ -619,27 +627,33 @@ local function new(deps)
     fallen[id] = clock
   end
 
-  --[[ Whether a held press is pinned to a corpse it can do nothing with: a
-       weaponskill at any, a spell at a monster's alone, since a Raise is aimed
-       at a player's. The rest are the game's to refuse. ]]
-  local function at_a_corpse(press)
-    local kind = press.record.type
-    if kind == "ma" and (press.target or 0) < FIRST_NPC_ID then
-      return false
+  --[[ Whether an action of that kind is lost on that target once it is dead:
+       a weaponskill on any, a spell on a monster's alone, since a Raise is
+       aimed at a player's corpse. The rest are the game's to refuse. ]]
+  local function lost_on_a_corpse(kind, target)
+    if kind == "weaponskill" then
+      return true
     end
-    return (kind == "ws" or kind == "ma") and dead(press.target)
+    return kind == "spell" and (target or 0) >= FIRST_NPC_ID
   end
 
-  --[[ What keeps a weaponskill from a target that has only just fallen, or
-       nil. 44 went out at a corpse over a weekend (Kevin, 2026-11-16), each
-       costing GearSwap its precast and a packet the server ignores, and about
-       13 of them were pressed after the game's word, all inside half a second
-       of it. Weaponskills alone, and a target nothing names is the game's.
-       The id sets the line beside its `fell`, and the age says how long after
-       a death presses still come. ]]
+  -- Whether a held press is pinned to a corpse it can do nothing with.
+  local function at_a_corpse(press)
+    return lost_on_a_corpse(PACKET_KINDS[press.record.type], press.target) and dead(press.target)
+  end
+
+  --[[ What keeps a press from a target that has only just fallen, or nil. 44
+       weaponskills went out at a corpse over a weekend (Kevin, 2026-11-16),
+       each costing GearSwap its precast and a packet the server ignores, and
+       about 13 of them were pressed after the game's word, all inside half a
+       second of it. A spell pressed at a monster's corpse is not answered
+       either, and held the bar its cast time: 8.3s behind a Fire V OK'd 0.61s
+       after the death (Kevin, 2026-12-11). A target nothing names is the
+       game's. The id sets the line beside its `fell`, and the age says how
+       long after a death presses still come. ]]
   local function at_the_fallen(record, target)
     local fell_at = target ~= nil and fallen[target] or nil
-    if record.type ~= "ws" or fell_at == nil then
+    if fell_at == nil or not lost_on_a_corpse(PACKET_KINDS[record.type], target) then
       return nil
     end
     local ago = now() - fell_at
@@ -1723,7 +1737,8 @@ local function new(deps)
     end
     sent_until, sent_left = now() + wait, true
     sent_spell = kind == "spell" and action ~= 0 and action or nil
-    sent_target = kind == "weaponskill" and u32(data, TARGET_OFFSET) or nil
+    local whom = id == ACTION_OUT and u32(data, TARGET_OFFSET) or nil
+    sent_target = lost_on_a_corpse(kind, whom) and { id = whom, kind = kind, left_at = now() } or nil
     --[[ The bar's last press seen leaving: its answer is its own for as long
          as this one is waited on. By its own send, or by GearSwap's a moment
          after. Kevin's puts a buff in a weaponskill's place and sends the
@@ -1737,11 +1752,36 @@ local function new(deps)
     end
   end
 
+  --[[ Whether the action `sent_until` waits on will get no answer, its target
+       dead. A weaponskill's is, by any death still remembered. A spell's only
+       by one the game reported less than CORPSE_SECONDS before the spell left,
+       since a press made ahead of that word leaves after it, or less than
+       ANSWER_BACKSTOP after. A monster under an older death may be up again
+       under its id - an NM popped again, a pet called again - and is
+       answered: freed at once, the bar would send the next tap into a cast
+       that is starting. And a spell still unanswered that long after it left
+       has most likely started, its start lost to lag, which a spell alone is
+       waited on for: the game interrupts that cast itself, and freed at the
+       death the bar would send a held press ahead of the interrupt. ]]
+  local function unanswerable()
+    if sent_target == nil or not unanswered() or not dead(sent_target.id) then
+      return false
+    end
+    if sent_target.kind ~= "spell" then
+      return true
+    end
+    local fell_at, left_at = fallen[sent_target.id], sent_target.left_at
+    return fell_at > left_at - CORPSE_SECONDS and fell_at < left_at + ANSWER_BACKSTOP
+  end
+
   --[[ A weaponskill whose target has died gets nothing more. Sent as the mob
        died it is never answered, and started it is never finished, its TP
        kept: thirteen in one of Kevin's runs (2026-11-11), each 2s or 3.6s of a
-       dead bar. Weaponskills alone, since a Raise is aimed at a corpse and a
-       cast cut short has its interrupt.
+       dead bar. A spell sent at a monster that is dead, or that dies before
+       the cast begins, was never answered either, four times of four in two
+       runs, and held the bar its cast time (Kevin, 2026-12-11), so its wait
+       for an answer ends at the death too (see unanswerable). No further for
+       a spell: one that has started and is cut short has its interrupt.
 
        One never answered locks nothing: the next weaponskill went 0.19 to
        0.48s later and started, three times of three (Kevin, 2026-11-17). One
@@ -1755,7 +1795,7 @@ local function new(deps)
        it never holds shorter. Two samples, and a beat after the start is not
        a packet. ]]
   local function target_died()
-    if unanswered() and dead(sent_target) then
+    if unanswerable() then
       answered()
       note("the target died, no answer to come")
     end
@@ -1777,8 +1817,12 @@ local function new(deps)
     if sent_until ~= nil and clock >= sent_until then
       local line = "nothing went out for the last press"
       if sent_left then
-        -- With who a weaponskill left for, to set beside the deaths debug names.
-        line = "no answer to the last send" .. (sent_target ~= nil and ", a weaponskill at " .. sent_target or "")
+        -- With who it left for, where a death could have ended the wait, to
+        -- set beside the deaths debug names.
+        line = "no answer to the last send"
+        if sent_target ~= nil then
+          line = ("%s, a %s at %d"):format(line, sent_target.kind, sent_target.id)
+        end
       end
       answered()
       note(line)

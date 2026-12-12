@@ -3941,15 +3941,6 @@ describe("the action queue", function()
         assert.is_false(queue.busy())
       end)
 
-      it("waits out a spell's answer whose target is dead: a Raise is aimed at one", function()
-        local queue, env = world()
-        falls(queue, MOB)
-        queue.on_outgoing(0x01A, outgoing_action(MAGIC, 12, MOB))
-        env.now = env.now + 1.99
-        queue.step()
-        assert.is_true(queue.busy())
-      end)
-
       --[[ Kevin's run of 2026-11-17: twice a weaponskill started and its target
            died before it landed. Freed at the death, the next weaponskill went
            unanswered 0.88s after the one start and was refused 2.45s after the
@@ -4157,6 +4148,181 @@ describe("the action queue", function()
         queue.on_message(fall_message(MOB))
         queue.clear("zone")
         queue.on_outgoing(0x01A, outgoing_action(WEAPONSKILL, 42, MOB))
+        queue.step()
+        assert.is_true(queue.busy())
+      end)
+    end)
+
+    --[[ Kevin's logs of 2026-12-09 and 12-10: a spell sent at a monster that
+         had just died, or that died before the cast began, drew no answer, and
+         the bar waited out its cast time and 0.8s. An Absorb-TP whose target
+         fell 0.58s after it left held the bar 2s, and a Fire V sent at one
+         0.61s dead held it 8.3s, the next Fire V with it. ]]
+    describe("a spell whose target dies", function()
+      local FIRE = 12
+
+      local function fire_at(queue, env, target)
+        env.casts.spell[FIRE] = 6
+        queue.on_outgoing(0x01A, outgoing_action(MAGIC, FIRE, target))
+      end
+
+      it("stops waiting for an answer once the monster it left for is dead", function()
+        local queue, env = world()
+        fire_at(queue, env, MOB)
+        env.now = env.now + 0.58
+        queue.step()
+        assert.is_true(queue.busy())
+        falls(queue, MOB)
+        queue.step()
+        assert.is_false(queue.busy())
+      end)
+
+      -- A press made before the game's word of the death leaves after it: 14
+      -- of the 44 weaponskills sent at a corpse over one weekend went that way.
+      it("stops waiting at once for one sent at a monster that has only just fallen", function()
+        local queue, env = world()
+        falls(queue, MOB)
+        env.now = env.now + 2.99
+        fire_at(queue, env, MOB)
+        queue.step()
+        assert.is_false(queue.busy())
+      end)
+
+      --[[ A death is remembered 30s, and a monster back up under its id inside
+           that - an NM popped again, a pet called again - is answered. Freed
+           at once, the bar would send the next tap into a cast that is
+           starting. ]]
+      it("waits out one sent at a monster three seconds dead, which may be up again under its id", function()
+        local queue, env = world()
+        falls(queue, MOB)
+        env.now = env.now + 3
+        fire_at(queue, env, MOB)
+        env.now = env.now + 6.79
+        queue.step()
+        assert.is_true(queue.busy())
+        env.now = env.now + 0.02
+        queue.step()
+        assert.is_false(queue.busy())
+      end)
+
+      it("still takes a weaponskill's target for dead as long as the death is remembered", function()
+        local queue, env = world()
+        falls(queue, MOB)
+        env.now = env.now + 3
+        queue.on_outgoing(0x01A, outgoing_action(WEAPONSKILL, 42, MOB))
+        queue.step()
+        assert.is_false(queue.busy())
+      end)
+
+      it("stops waiting when a monster three seconds dead at the send falls again", function()
+        local queue, env = world()
+        falls(queue, MOB)
+        env.now = env.now + 3
+        fire_at(queue, env, MOB)
+        queue.step()
+        assert.is_true(queue.busy())
+        env.now = env.now + 0.5
+        falls(queue, MOB)
+        queue.step()
+        assert.is_false(queue.busy())
+      end)
+
+      --[[ A spell still unanswered two seconds after it left has most likely
+           started, its start lost to lag, and the game interrupts that cast
+           itself when its target dies. Freed at the death, the bar would send
+           a held press ahead of the interrupt. ]]
+      it("waits on where the monster dies two seconds after the spell left: that cast has its interrupt", function()
+        local queue, env = world()
+        fire_at(queue, env, MOB)
+        env.now = env.now + 2
+        falls(queue, MOB)
+        queue.step()
+        assert.is_true(queue.busy())
+      end)
+
+      it("stops waiting where the monster dies just short of two seconds after the spell left", function()
+        local queue, env = world()
+        fire_at(queue, env, MOB)
+        env.now = env.now + 1.99
+        falls(queue, MOB)
+        queue.step()
+        assert.is_false(queue.busy())
+      end)
+
+      it("stops waiting at a death that follows one long forgotten", function()
+        local queue, env = world()
+        falls(queue, MOB)
+        env.now = env.now + 40
+        fire_at(queue, env, MOB)
+        queue.step()
+        assert.is_true(queue.busy())
+        falls(queue, MOB)
+        queue.step()
+        assert.is_false(queue.busy())
+      end)
+
+      it("sends what it held once that monster is dead", function()
+        local queue, env = world()
+        fire_at(queue, env, MOB)
+        queue.press(spell(), command())
+        assert.is_nil(queue.step())
+        falls(queue, MOB)
+        assert.are.equal(command(), queue.step())
+      end)
+
+      it("waits out the answer in full while that monster lives", function()
+        local queue, env = world()
+        fire_at(queue, env, MOB)
+        env.now = env.now + 6.79
+        queue.step()
+        assert.is_true(queue.busy())
+        env.now = env.now + 0.02
+        queue.step()
+        assert.is_false(queue.busy())
+      end)
+
+      it("takes no notice of another monster falling", function()
+        local queue, env = world()
+        fire_at(queue, env, MOB)
+        falls(queue, MOB + 1)
+        queue.step()
+        assert.is_true(queue.busy())
+      end)
+
+      it("waits out one aimed at a dead player: a Raise is aimed at one", function()
+        local queue, env = world()
+        falls(queue, SOMEONE)
+        fire_at(queue, env, SOMEONE)
+        env.now = env.now + 6.79
+        queue.step()
+        assert.is_true(queue.busy())
+      end)
+
+      it("waits out one aimed at a monster that has acted since it fell", function()
+        local queue, env = world()
+        falls(queue, MOB)
+        queue.on_action(action(1, 0, MOB))
+        fire_at(queue, env, MOB)
+        queue.step()
+        assert.is_true(queue.busy())
+      end)
+
+      it("takes the start that comes after the answer it stopped waiting for", function()
+        local queue, env = world()
+        fire_at(queue, env, MOB)
+        falls(queue, MOB)
+        queue.step()
+        assert.is_false(queue.busy())
+        env.now = env.now + 0.3
+        queue.on_action(start_of(8, FIRE))
+        queue.step()
+        assert.is_true(queue.busy())
+      end)
+
+      it("leaves an ability's answer to be waited out, which is the game's to refuse", function()
+        local queue = world()
+        queue.on_outgoing(0x01A, outgoing_action(ABILITY, 35, MOB))
+        falls(queue, MOB)
         queue.step()
         assert.is_true(queue.busy())
       end)
@@ -4524,10 +4690,10 @@ describe("the action queue", function()
       assert.is_nil(queue.held())
     end)
 
-    it("leaves a spell pressed at a fallen monster to the game", function()
+    it("leaves an ability pressed at a fallen monster to the game", function()
       local queue = ready()
       falls(queue, MONSTER)
-      assert.is_false(queue.press({ type = "ma", action = "Sleepga", target = "t" }, 'input /ma "Sleepga" <t>'))
+      assert.is_false(queue.press({ type = "ja", action = "Provoke", target = "t" }, 'input /ja "Provoke" <t>'))
     end)
 
     --[[ A death is remembered 30s, and a mob back up under its id inside that
@@ -4572,6 +4738,146 @@ describe("the action queue", function()
         env.now = env.now + 2.71
         assert.is_nil(queue.step())
         assert.is_nil(queue.held())
+      end)
+    end)
+  end)
+
+  --[[ Kevin, 2026-12-11 ("yes, build both"): a spell pressed at a monster the
+       game had just said fell left the client, drew no answer, and held the
+       bar its cast time and 0.8s - an Anvil Lightning 1.82s after the death
+       (6.8s), a Dispel OK'd 0.02s after (3.8s) and a Fire V OK'd 0.61s after
+       (8.3s). It goes nowhere for the three seconds a weaponskill does. ]]
+  describe("a spell pressed at a monster that has fallen", function()
+    local FIRE = { type = "ma", action = "Fire V", target = "t" }
+    local FIRE_COMMAND = 'input /ma "Fire V" <t>'
+    local CURSOR_FIRE = { type = "ma", action = "Fire V", target = "stnpc" }
+    local CURSOR_COMMAND = 'input /ma "Fire V" <stnpc>'
+    -- An id from 0x01000000 up is a monster's, an NPC's or a pet's, never a player's.
+    local MONSTER, PLAYER = 17000001, 71391
+
+    local function aimed_at(target)
+      local queue, env = world()
+      env.pinned = target
+      return queue, env
+    end
+
+    it("goes nowhere while nothing is busy", function()
+      local queue = aimed_at(MONSTER)
+      falls(queue, MONSTER)
+      local taken, instead = queue.press(FIRE, FIRE_COMMAND)
+      assert.is_true(taken)
+      assert.is_nil(instead)
+      assert.is_false(queue.busy())
+    end)
+
+    it("is not held either", function()
+      local queue = aimed_at(MONSTER)
+      start_cast(queue)
+      falls(queue, MONSTER)
+      assert.is_true(queue.press(FIRE, FIRE_COMMAND))
+      assert.is_nil(queue.held())
+    end)
+
+    it("goes nowhere while busy, and leaves what was held alone", function()
+      local queue = aimed_at(MONSTER)
+      start_cast(queue)
+      queue.press(spell("Stone"), command("Stone"))
+      falls(queue, MONSTER)
+      assert.is_true(queue.press(FIRE, FIRE_COMMAND))
+      assert.are.equal(command("Stone"), queue.held().command)
+    end)
+
+    it("goes at a monster that lives", function()
+      local queue = aimed_at(MONSTER)
+      falls(queue, MONSTER + 1)
+      assert.is_false(queue.press(FIRE, FIRE_COMMAND))
+    end)
+
+    it("goes at a player who has fallen: a Raise is aimed at one", function()
+      local queue = aimed_at(PLAYER)
+      falls(queue, PLAYER)
+      assert.is_false(queue.press({ type = "ma", action = "Raise", target = "t" }, 'input /ma "Raise" <t>'))
+    end)
+
+    it("goes once that monster has acted again", function()
+      local queue = aimed_at(MONSTER)
+      falls(queue, MONSTER)
+      queue.on_action(action(1, 0, MONSTER))
+      assert.is_false(queue.press(FIRE, FIRE_COMMAND))
+    end)
+
+    it("goes where nothing can say who it is aimed at", function()
+      local queue = aimed_at(MONSTER)
+      falls(queue, MONSTER)
+      assert.is_false(queue.press({ type = "ma", action = "Fire V", target = "ft" }, 'input /ma "Fire V" <ft>'))
+    end)
+
+    it("goes aimed at nobody, whoever has fallen", function()
+      local queue = aimed_at(MONSTER)
+      falls(queue, MONSTER)
+      assert.is_false(queue.press(spell(), command()))
+    end)
+
+    it("takes the first id past the players' for a monster's, and the last of theirs for a player's", function()
+      local FIRST_PAST_PLAYERS = 0x01000000
+      local queue = aimed_at(FIRST_PAST_PLAYERS)
+      falls(queue, FIRST_PAST_PLAYERS)
+      assert.is_true(queue.press(FIRE, FIRE_COMMAND))
+      queue = aimed_at(FIRST_PAST_PLAYERS - 1)
+      falls(queue, FIRST_PAST_PLAYERS - 1)
+      assert.is_false(queue.press(FIRE, FIRE_COMMAND))
+    end)
+
+    it("is judged at OK on a cursor", function()
+      local queue = aimed_at(MONSTER)
+      falls(queue, MONSTER)
+      queue.press(CURSOR_FIRE, CURSOR_COMMAND)
+      queue.on_text("/ta <stnpc>")
+      queue.on_text("/ta 17000001")
+      local kept, instead = queue.on_text("/ta 17000001")
+      assert.is_true(kept)
+      assert.is_nil(instead)
+      assert.is_false(queue.busy())
+      assert.is_nil(queue.held())
+    end)
+
+    it("goes at a cursor's pick of a fallen player", function()
+      local queue, env = aimed_at(PLAYER)
+      env.words[PLAYER] = "lastst"
+      falls(queue, PLAYER)
+      queue.press({ type = "ma", action = "Raise", target = "stpc" }, 'input /ma "Raise" <stpc>')
+      queue.on_text("/ta <stpc>")
+      queue.on_text("/ta 71391")
+      local kept, instead = queue.on_text("/ta 71391")
+      assert.is_true(kept)
+      assert.are.equal('input /ma "Raise" <lastst>', instead)
+    end)
+
+    describe("more than a moment after the death", function()
+      it("still goes nowhere just short of three seconds", function()
+        local queue, env = aimed_at(MONSTER)
+        falls(queue, MONSTER)
+        env.now = env.now + 2.99
+        assert.is_true(queue.press(FIRE, FIRE_COMMAND))
+      end)
+
+      it("goes as it always did from three seconds on", function()
+        local queue, env = aimed_at(MONSTER)
+        falls(queue, MONSTER)
+        env.now = env.now + 3
+        assert.is_false(queue.press(FIRE, FIRE_COMMAND))
+      end)
+
+      it("goes at a cursor's OK from three seconds on", function()
+        local queue, env = aimed_at(MONSTER)
+        falls(queue, MONSTER)
+        env.now = env.now + 3
+        queue.press(CURSOR_FIRE, CURSOR_COMMAND)
+        queue.on_text("/ta <stnpc>")
+        queue.on_text("/ta 17000001")
+        local kept, instead = queue.on_text("/ta 17000001")
+        assert.is_true(kept)
+        assert.are.equal('input /ma "Fire V" <t>', instead)
       end)
     end)
   end)
@@ -6058,6 +6364,62 @@ describe("the action queue", function()
         logged(env):find("swallowed Savage Blade, the target died (17000001 fell 0.25s ago)", 1, true),
         logged(env)
       )
+    end)
+
+    it("says a spell pressed at a fallen monster went nowhere, as it says of a weaponskill", function()
+      local queue, env = world({ mode = "debug" })
+      env.pinned = MOB
+      falls(queue, MOB)
+      env.now = env.now + 0.61
+      queue.press({ type = "ma", action = "Fire V", target = "t" }, 'input /ma "Fire V" <t>')
+      assert.truthy(
+        logged(env):find("swallowed Fire V, the target died (17000001 fell 0.61s ago)", 1, true),
+        logged(env)
+      )
+    end)
+
+    it("says the monster an unanswered spell left for, and nothing of a player", function()
+      local queue, env = world({ mode = "debug" })
+      queue.on_outgoing(0x01A, outgoing_action(MAGIC, 12, MOB))
+      env.now = env.now + 2.01
+      queue.step()
+      assert.truthy(logged(env):find("no answer to the last send, a spell at 17000001", 1, true), logged(env))
+      env.log = {}
+      queue.on_outgoing(0x01A, outgoing_action(MAGIC, 12, SOMEONE))
+      env.now = env.now + 2.01
+      queue.step()
+      assert.truthy(logged(env):find("no answer to the last send", 1, true), logged(env))
+      assert.is_nil(logged(env):find("no answer to the last send,", 1, true), logged(env))
+    end)
+
+    it("says a spell's monster died before its answer", function()
+      local queue, env = world({ mode = "debug" })
+      queue.on_outgoing(0x01A, outgoing_action(MAGIC, 12, MOB))
+      falls(queue, MOB)
+      queue.step()
+      assert.is_not_nil(logged(env):find("the target died, no answer to come", 1, true), logged(env))
+    end)
+
+    it("says a wait ran out, not that the target died, where the death's word came after it had", function()
+      local queue, env = world({ mode = "debug" })
+      queue.on_outgoing(0x01A, outgoing_action(WEAPONSKILL, 42, MOB))
+      env.now = env.now + 2.01
+      falls(queue, MOB)
+      queue.step()
+      assert.truthy(logged(env):find("no answer to the last send, a weaponskill at 17000001", 1, true), logged(env))
+      assert.is_nil(logged(env):find("the target died", 1, true), logged(env))
+    end)
+
+    it("says no death of a spell sent at a monster three seconds dead, and names it when no answer comes", function()
+      local queue, env = world({ mode = "debug" })
+      falls(queue, MOB)
+      env.now = env.now + 3
+      queue.on_outgoing(0x01A, outgoing_action(MAGIC, 12, MOB))
+      queue.step()
+      assert.is_nil(logged(env):find("the target died", 1, true), logged(env))
+      env.now = env.now + 2.01
+      queue.step()
+      assert.truthy(logged(env):find("no answer to the last send, a spell at 17000001", 1, true), logged(env))
     end)
 
     it("names a system message that comes with a send unanswered", function()
