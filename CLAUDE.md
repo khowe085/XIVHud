@@ -659,7 +659,9 @@ for sight and went once more 0.75s on, and that one landed and spent the TP.
 **Unverified**: the rule under a Sekkanoki mash. Sekkanoki was used 19 times in his run of
 2026-12-11 (DRK) and no `TP unspent` line was written: the taps of the first weaponskill
 stopped inside its lock every time. Fifteen of the 19 were Origin once and then Entropy, and
-three a second Origin on a press of its own two seconds or more after the lock.
+three a second Origin on a press of its own two seconds or more after the lock. Used 33
+times the night after (2026-12-12, `da21bbb`), still with no `TP unspent` line: the second
+weaponskill was Origin again 27 times, and no mash ran past the lock with the TP standing.
 **`new` in `queue.lua` closes over sixty of that file's locals, all
 Lua 5.1 allows one function**: the limit's own constant was a sixty-first, the file
 would not load, and luacheck and StyLua said nothing - the specs did. A new constant
@@ -837,6 +839,8 @@ casts of 1.20 and 1.21s followed, and the next finish lost, at 21:34:43, went by
 seen. **A cast longer than any seen was counted ahead of its finish once** (his run of
 2026-12-10 on `1b93391`): a Drain II took 1.66s where 0.78s was the longest seen, and its
 finish came 0.07s after the count and replaced the lock, nothing released between the two.
+Once more on 2026-12-12 (`da21bbb`): an Endark II took 2.40s where 1.56s was the longest
+seen, and its finish came 0.05s after the count.
 Everything else is a packet, whoever caused it: outgoing
 `0x01A`/`0x037` (the only sight of a macro or of what GearSwap injects),
 `0x028` starts, finishes and interrupts, `0x029` refusals (GearSwap's
@@ -1055,7 +1059,9 @@ press and at a cursor's OK, with the same line in `debug`. Three of the four spe
 were pressed or OK'd 0.02 to 1.82s after the death. From three seconds on it goes out
 and is waited on as it always was. A spell at a fallen player goes as ever, and so does
 an ability at anything; `lost_on_a_corpse` in `queue.lua` is the one test this rule, the
-wait's end and the held press's drop all ask. **Unverified in a live client** (row 64).
+wait's end and the held press's drop all ask. **Unverified in a live client** (row 64):
+the first run on the build (2026-12-12, `da21bbb`, DRK in Apollyon, 584 spell starts) had
+no spell pressed at a fallen monster and none sent at one that died.
 Where nothing can say who a press is
 aimed at (`<ft>`, `<pN>`, a slot bound with no target) it goes as before.
 With the table gone a death the game sends no message for is never seen; whether a
@@ -1255,10 +1261,13 @@ were accepted, where bg-wiki
 says 2.0. **Three releases at its end were refused** (Kevin's run of 2026-12-11, DRK in
 Apollyon, row 62 of the plan), the first at any lock's end since the lengths were set: Last
 Resort 2.42s after a weaponskill's finish and Absorb-TP 2.43s after one twice, of 52 released
-2.42 to 2.44s after one, the other 49 taken. Why is not known. **An ability whose finish
+2.42 to 2.44s after one, the other 49 taken. Four more of 170 the night after (2026-12-12,
+`da21bbb`): Absorb-TP three times and Meditate once, 2.42 to 2.44s after a weaponskill's
+finish, while all 14 sends 2.51 to 2.78s after one were taken. Seven of 222 over the two
+nights. Why is not known. **An ability whose finish
 comes as a category 3 packet locks as a weaponskill**, 2.4s where an ability's is 0.5: Weapon
-Bash did three times in that run (`finish weaponskill` after `out ability Weapon Bash`, row
-63), and how long the game locks after one is not known. `interrupted` takes the spell's 2.7, refused up to +2.23 and accepted down to
+Bash did three times in that run and twice the night after (`finish weaponskill` after `out
+ability Weapon Bash`, row 63), and how long the game locks after one is not known. `interrupted` takes the spell's 2.7, refused up to +2.23 and accepted down to
 +2.01. `ability` is 0.5 (Kevin, 2026-11-01): all 9 spells held at 0.4 started, about 0.8s
 sooner than at 1.0, and it sits a step above that. `item` is 1 on two samples, a spell at
 +0.64 and an ability at +0.86, and sits
