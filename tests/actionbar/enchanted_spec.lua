@@ -290,10 +290,12 @@ describe("crossbar enchanted", function()
 end)
 
 describe("enchanted.give_up_for", function()
-  it("gives the thirty-second reraise gear the same headroom as the Tavnazian Ring", function()
+  it("gives the reraise gear the same headroom as the Tavnazian Ring", function()
     -- Each warms for thirty seconds (`cast_delay` in the items resource),
     -- which sits exactly on the default bound.
-    for _, name in ipairs({ "Reraise Ring", "Reraise Earring", "Reraise Hairpin", "Reraise Gorget" }) do
+    -- Wh. Rarab Cap +1's warm-up has not been read; it takes the same bound.
+    local gear = { "Reraise Ring", "Reraise Earring", "Reraise Hairpin", "Reraise Gorget", "Wh. Rarab Cap +1" }
+    for _, name in ipairs(gear) do
       assert.equal(enchanted.give_up_for("Tavnazian Ring"), enchanted.give_up_for(name), name)
     end
   end)

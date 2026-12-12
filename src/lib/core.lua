@@ -105,7 +105,7 @@ local HELP = {
   "  //hud mr                   mount roulette, or dismount",
   "  //hud sneak                the sneak ladder, the same on every job",
   "  //hud invisible            the invisible ladder, likewise",
-  "  //hud reraise              the best reraise you have: spell, item, then gear",
+  "  //hud reraise              the best reraise you have: spell, cap, item, then gear",
   "  //hud draw                 toggle the weapon state every bar follows",
   "  //hud assist [<target>]    /assist whoever it was last given, or with a",
   "                            target, say whom until the addon unloads",
