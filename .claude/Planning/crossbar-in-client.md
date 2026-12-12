@@ -182,6 +182,81 @@ been watched in a client. Rows 9.3 and 9.5-9.7 assume no Wh. Rarab Cap +1 is rea
 | 9.9 | Press `//hud reraise` again once Reraise is on | `Reraise is already active`, nothing sent | Buff 113, one id for every tier |
 | 9.10 | Own a Wh. Rarab Cap +1, enchantment ready, plus a Hi-Reraiser; no spell: `//hud reraise` | The cap goes on, its warm-up is waited out, then `/item "Wh. Rarab Cap +1" <me>`; the Hi-Reraiser is untouched | Added 2026-12-05, all unread: the exact resource name (a miss skips the rung SILENTLY - expect the Hi-Reraiser then), the warm-up against the 40s bound (`needs more than 40 sec` means it is longer), and whether a never-spent piece decodes with charges left |
 
+## 10. Typed screen openers (2026-12-06)
+
+An opener with a slash command (the wardrobes, `case`, `sack`, `satchel`,
+`quests`, both linkshell lists, `flist`, `map`) is typed into the chat line and
+sent with an Enter key, `type /wardrobe3;wait 0.1;setkey enter down;wait
+0.1;setkey enter up`, and never handed to `input`. Sent with `input` the client
+crashed eight times (2026-11-24 to 12-06): seven on a bag's item list and once
+on `/map`, the pad's Back. The two dumps kept (12-05 `/wardrobe3`, 12-06 `/map`)
+each show the command running on a thread started from Windower's Hook.dll
+while the game's main thread faulted in the same structure.
+
+Kevin's, 2026-12-06: "Lets do this for all openers. Set the first wait to be
+0.1 instead of 0.3. I don't want this to accidentally get sent in game chat....
+add a silent refusal if the the chat input is already open." Carried from his
+answers of 2026-12-05, when the same change was built on `type <command>\n` and
+pulled because that line is not sent: "Every text opener", "Never refuse it"
+(the typed verb), "Type them too" (a `ct` line that is a screen's command).
+
+**Only the chat line is checked (Kevin, 2026-12-07: "No, only chat open").**
+Asked whether a typed opener should also be refused while a game menu is open.
+So a press under a game menu, a targeting arrow or another text field is typed
+all the same, and `chat_open` answers for none of them. His "Game refuses it"
+of 2026-12-05 was given for `type <command>\n`, which pressed no key; the line
+now ends in a real Enter, which goes to whatever has the keyboard if the text
+never reached a chat line. Rows 10.4, 10.11 and 10.12 say what that does in a
+client; `get_info().menu_open` is what a refusal would ask (unverified here,
+and it would also make a press under any menu a silent dead one).
+
+**The typed verb is refused too (Kevin, 2026-12-09: "Refuse at once",
+"Silent").** "Never refuse it" rested on the verb having come from the chat
+line, which has just been sent. Run from anywhere else while a message is being
+written it was added to the message: "enter `hud crossbar open map` into the
+console with a draft in chat mode sent the draft with /map appended to the end
+of it" (Kevin, 2026-12-09). So the verb now asks `chat_open` as a press does,
+at once, and a refusal sends nothing and says nothing, the debug log keeping
+the press's own line. Offered beside it and passed over: asking again about
+0.2s on, so that a verb typed INTO the chat line could not be caught by the
+line that carried it. If `chat_open` still reads true while that line is
+handled, the verb does nothing from chat, and row 10.5 would show it.
+
+**Open, his too: a modifier held under the typed line.** From a hotbar chord
+the Shift, Ctrl or Alt is still down when the keys arrive. If `type` is read
+through the keyboard's state, a held Shift could turn `/wardrobe3` into
+`?WARDROBE#`, which the Enter would then say in chat (row 10.8). And a refused
+press still flashes its slot, the flash coming before the plan is known.
+
+Not covered, as written: an `ex` line is sent as its author wrote it, so `ex
+input /wardrobe3` still goes through `input`, and so does a `ct` line that
+opens a window without being exactly an opener's command (`ct sea all`).
+
+Two specs that predate this branch changed with it, on his word of 2026-12-05
+for the same change, pulled before commit and rebuilt here: the `actions_spec`
+lines pinning `input /...` for the openers (his "Every text opener", to a
+question that said "Either choice also changes the existing spec lines that pin
+`input /...`"), and `entry_point_spec`'s "the service asks nothing of the chat
+line", from #69 ("Change it").
+
+| # | Do this | Expect | Notes |
+| --- | --- | --- | --- |
+| 10.1 | `//type /wardrobe3;wait 0.3;setkey enter down;wait 0.1;setkey enter up` in chat | The Wardrobe 3 window opens | **Seen 2026-12-06**, at a first wait of 0.3. The bar sends 0.1 |
+| 10.2 | Press each command opener's slot once, chat line closed: a wardrobe, `case`, `sack`, `satchel`, `quests`, `linkshell`, `linkshell2`, `flist`, `map` | Each screen opens, about a quarter second after the press | If the line is left sitting in the chat line, the Enter came before the text. `linkshell` types a line with spaces in it. **Seen 2026-12-08** on `6f1e473`, at the 0.1 first wait (Kevin, 2026-12-09: "Yes, all worked"): the openers he used all opened, `linkshell` and `linkshell2` among them, each clicked on the hotbar ("they both work"), so a line with spaces in it is typed whole. Which others he pressed is not recorded |
+| 10.3 | Open the chat line, type a few letters, then CLICK a bag opener's slot, and press Back on the pad | Nothing is typed, nothing is said, and the letters are still there | The read is `chat_open`, asked raw at the press. Another text field (the macro editor, a search comment) may not read as `chat_open`, and the line would be typed into it. **Seen 2026-12-08** on `6f1e473` for Back on the pad: two presses with the chat line open, his test of the refusal (Kevin, 2026-12-09: "I was also testing chat open"), each swallowed (row 10.14). On 2026-12-09: "trying to open wardrobe from a hotbar bind with a draft chat did nothing" (Kevin). By a click that is this refusal; by its key it is the hotbar's own guard, which fires nothing under an open chat line and writes no line. The debug log of that evening says which: `swallowed open wardrobe2, the chat line is open` seven times at 20:00:06 to 20:00:08, so they were clicks |
+| 10.4 | Open the Equipment menu, then press a bag opener | The bag's list opens over it, or the game says "You must close the currently open window to use that command." | Nothing here checks for a menu. If the typed text never reaches a chat line, the Enter goes to the menu: say what it did. **Seen** (Kevin, 2026-12-09) with the magic list open: "Press with magic skills window open still sends the command to the game, and it refuses it". The Equipment menu was not the one tried |
+| 10.5 | `//hud crossbar open satchel`, typed in chat, with `//hud queue debug` on | The satchel opens | The verb is refused while the chat line reads open (2026-12-09). If nothing opens and `debug.log` has `swallowed open satchel, the chat line is open`, the chat line still read as open while the line that carried the command was handled, and the refusal has to ask a moment later instead. If nothing opens and there is no such line, the keys arrived while that line was still open |
+| 10.6 | Bind a slot `ct satchel` and press it | The satchel opens, exactly as an `open satchel` slot | A `ct` line that is a screen's command, in any case and with no target |
+| 10.7 | With a crossbar side held, press a `wardrobe3` slot | Wardrobe 3 opens and no slot 3 fires | If slot 3 fires, or Wardrobe 1 opens (the crossbar kept the `3` and the line arrived as `/wardrobe`), the keyboard map hears typed keys |
+| 10.8 | Fire an opener's hotbar slot on its chord: Ctrl+n, then Alt+n and Shift+n on rows 2 and 3 | The screen opens each time | The modifier is still down when the typed keys and the Enter arrive. Failure signs: `?WARDROBE#` said in chat (Shift), nothing at all, the game's own macro firing (Ctrl, Alt), or Alt+Enter doing something of its own |
+| 10.9 | Hold A on the pad (Enter, held through `setkey`) and press Back | The map opens | The line's own `setkey enter down` makes no new edge while A holds Enter, so `/map` may be left sitting in the chat line |
+| 10.10 | Play a week of ordinary opener use from the bar and the pad | No crash on a bag's list or the map | What this is for. A dump with a thread started at `Hook.dll+0xb7f2c` inside FFXiMain would say the typed route is no better. First evening on `6f1e473` (2026-12-08): 4h39m on one load, ended at a logout, and no new dump in the drop. The debug log has no line for an opener that goes, so how many were used is not known. Second evening (2026-12-09, `6f1e473` and then `1b93391` from 21:30): three sessions, each ended with a `/shutdown`, and no new dump. Third (2026-12-10, `1b93391`): one load of four and a half hours, ended with a `/shutdown`, and no new dump. Fourth (2026-12-11, `queue.lua 83541 bytes` and no SHA line): one load from 18:09, still in play when the log was copied at 23:00, and no new dump |
+| 10.11 | Press Back to open the map, then Back again with the map still open | Say what the second press does | The likeliest way the shipped binding meets an open menu. If `/map` is not typed into a chat line, the Enter is pressed on the map |
+| 10.12 | Raise a targeting arrow from a `<stnpc>` slot, then press Back | Say what happens: the map, nothing, or the spell cast | Enter is the arrow's OK. If the arrow takes the keys, the press casts what the arrow was raised for. **Answered** (Kevin, 2026-12-09): "press with a subtarget arrow up causes it to be sent to the game, but the game refuses the command due to the sub target". The line is typed and sent and the game refuses it, so nothing opens; no cast was reported |
+| 10.13 | Where a stray line reaches nobody (`/chatmode party`, alone or with Trusts only): open the chat line, type `zzz` and press Escape, not Enter. Open the chat line again. If `zzz` is gone, the game keeps no draft and this row is done. If it is still there, press Escape once more, then press Back (or click an opener) | The map opens and nothing is said in chat. The failure is `zzz/map` said in party chat and no map | `chat_open` reads false here. If the game kept the letters, the command is added to them and the Enter sends both: whether to guard against that is Kevin's call. The steps were spelled out on 2026-12-09, Kevin not knowing how to test the row as first written; whether the game keeps a draft at all was not known then. **Answered** the same day (Kevin): "when I press escape once it clears the draft. Pressing it a second time closes chat mode". A line closed with Escape is empty, so there is no draft for the command to join and the last step never comes up; no other way of closing a line with text in it has been tried |
+| 10.14 | With `//hud queue debug` on, repeat 10.3 | `swallowed open <name>, the chat line is open` in `debug.log`, once for each press | The refusal's only trace. Not asked for when it was added: every other press the bar swallows says so there. On 2026-12-09 he chose the same line for the typed verb's refusal (row 10.15). The line written on `6f1e473` (2026-12-08): `swallowed open map, the chat line is open` twice, 0.42s apart at 19:17:40, the first two lines of the session. The chat line was open for both: they were his test of the refusal (Kevin, 2026-12-09). Twelve more on `6f1e473` the next evening, his tests with a draft: `open linkshell` twice at 19:51:36, then `open wardrobe2` seven times and `open linkshell` three from 20:00:06 to 20:00:09 |
+| 10.15 | Open the chat line, type a few letters, then enter `hud crossbar open map` in the Windower console; and again from a key bound to that line | Nothing is typed and nothing is said, the letters still there; `swallowed open map, the chat line is open` in `debug.log` for each | The verb's refusal (2026-12-09). Before it, the console line sent the draft with `/map` on its end (Kevin, the same day): `asd a/map` said in party chat at 19:58:25 on `6f1e473`. No trace of a try in the first run on `1b93391` (2026-12-09, 21:30 to 23:01, a Sortie): no `swallowed open` line after the reload, and no chat line with a command on its end. A verb that opened its screen would have left neither, so the logs cannot say the verb was not used. The same over the evening of 2026-12-10 on `1b93391`: no `swallowed open` line in 13,601. And over 2026-12-11: none in 11,268, and no command on the end of a chat line |
+
 ---
 
 ## Open questions — answers, not checks
