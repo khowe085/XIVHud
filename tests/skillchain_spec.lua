@@ -67,6 +67,51 @@ describe("crossbar skillchain", function()
       assert.is_nil(sc.properties(1, "no_such_table"))
       assert.is_nil(sc.properties(nil, "weapon_skills"))
     end)
+
+    it("answers the Prime weapon skills, in the resource's own a/b/c order", function()
+      local detonation = { "Detonation", "Compression", "Distortion" }
+      local liquefaction = { "Liquefaction", "Impaction", "Fragmentation" }
+      local transfixion = { "Transfixion", "Scission", "Gravitation" }
+      local induration = { "Induration", "Reverberation", "Fusion" }
+      local primes = {
+        [62] = detonation, -- Fimbulvetr
+        [78] = liquefaction, -- Blitz
+        [94] = transfixion, -- Disaster
+        [110] = induration, -- Origin
+        [126] = transfixion, -- Diarmuid
+        [142] = induration, -- Zesho Meppo
+        [159] = detonation, -- Tachi: Mumei
+        [204] = transfixion, -- Sarv
+        [222] = induration, -- Terminus
+        [231] = detonation, -- Maru Kala
+        [232] = liquefaction, -- Ruthless Stroke
+        [233] = detonation, -- Imperator
+        [234] = transfixion, -- Dagda
+        [235] = induration, -- Oshala
+      }
+      for id, properties in pairs(primes) do
+        assert.same(properties, sc.properties(id, "weapon_skills"), "weapon skill " .. id)
+      end
+    end)
+
+    it("answers Fast Blade II and Dragon Blow", function()
+      assert.same({ "Fusion" }, sc.properties(229, "weapon_skills"))
+      assert.same({ "Distortion" }, sc.properties(230, "weapon_skills"))
+    end)
+  end)
+
+  describe("a Prime weapon skill in a chain", function()
+    it("predicts Origin > Entropy > Origin as Fragmentation, then Light", function()
+      -- What the game forms (Kevin, 2026-12-11). It pins Induration ahead of
+      -- Fusion in Origin's list: Fusion first would answer Gravitation.
+      sc.on_action(act({ id = 110 }))
+      env.now = 104
+      assert.are.equal("Fragmentation", sc.result(109, "weapon_skills"))
+      -- Entropy lands carrying the Fragmentation add effect (animation 4).
+      sc.on_action(act({ id = 109, chain = 4 }))
+      env.now = 108
+      assert.are.equal("Light", sc.result(110, "weapon_skills"))
+    end)
   end)
 
   describe("the window machine", function()

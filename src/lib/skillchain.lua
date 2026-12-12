@@ -90,6 +90,16 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
        across every entry (blood pacts all share recast 173, Ready moves
        102) - the fork's JA slots can never light. The widget queries
        result() by ability id instead: the fork's own bug, fixed.
+     - The fourteen Prime weapon skills (62, 78, 94, 110, 126, 142, 159,
+       204, 222, 231-235) are not in the transcription source. Their rows
+       come from Windower's weapon_skills resource, skillchain_a/b/c in
+       that order. They are the only rows here that list a level-1
+       property ahead of a level-2 one, and check_props answers the first
+       match, so the order decides the result. Origin's is confirmed in
+       game (Origin > Entropy forms Fragmentation, where Fusion first
+       would answer Gravitation - Kevin, 2026-12-11); the other thirteen
+       rest on the resource alone. Fast Blade II (229) and Dragon Blow
+       (230) come from the same resource; one property each, so no order.
 ]]
 
 local skills = {}
@@ -152,6 +162,7 @@ skills.weapon_skills = {
   [59] = { en = "Torcleaver", skillchain = { "Light", "Distortion" } },
   [60] = { en = "Resolution", skillchain = { "Fragmentation", "Scission" }, aeonic = "Light", weapon = "Lionheart" },
   [61] = { en = "Dimidiation", skillchain = { "Light", "Fragmentation" } },
+  [62] = { en = "Fimbulvetr", skillchain = { "Detonation", "Compression", "Distortion" } },
   [64] = { en = "Raging Axe", skillchain = { "Detonation", "Impaction" } },
   [65] = { en = "Smash Axe", skillchain = { "Induration", "Reverberation" } },
   [66] = { en = "Gale Axe", skillchain = { "Detonation" } },
@@ -166,6 +177,7 @@ skills.weapon_skills = {
   [75] = { en = "Bora Axe", skillchain = { "Scission", "Detonation" } },
   [76] = { en = "Cloudsplitter", skillchain = { "Darkness", "Fragmentation" } },
   [77] = { en = "Ruinator", skillchain = { "Distortion", "Detonation" }, aeonic = "Darkness", weapon = "Tri-Edge" },
+  [78] = { en = "Blitz", skillchain = { "Liquefaction", "Impaction", "Fragmentation" } },
   [80] = { en = "Shield Break", skillchain = { "Impaction" } },
   [81] = { en = "Iron Tempest", skillchain = { "Scission" } },
   [82] = { en = "Sturmwind", skillchain = { "Reverberation", "Scission" } },
@@ -180,6 +192,7 @@ skills.weapon_skills = {
   [91] = { en = "Fell Cleave", skillchain = { "Scission", "Detonation", "Impaction" } },
   [92] = { en = "Ukko's Fury", skillchain = { "Light", "Fragmentation" } },
   [93] = { en = "Upheaval", skillchain = { "Fusion", "Compression" }, aeonic = "Light", weapon = "Chango" },
+  [94] = { en = "Disaster", skillchain = { "Transfixion", "Scission", "Gravitation" } },
   [96] = { en = "Slice", skillchain = { "Scission" } },
   [97] = { en = "Dark Harvest", skillchain = { "Reverberation" } },
   [98] = { en = "Shadow of Death", skillchain = { "Induration", "Reverberation" } },
@@ -194,6 +207,7 @@ skills.weapon_skills = {
   [107] = { en = "Infernal Scythe", skillchain = { "Compression", "Reverberation" } },
   [108] = { en = "Quietus", skillchain = { "Darkness", "Distortion" } },
   [109] = { en = "Entropy", skillchain = { "Gravitation", "Reverberation" }, aeonic = "Darkness", weapon = "Anguta" },
+  [110] = { en = "Origin", skillchain = { "Induration", "Reverberation", "Fusion" } },
   [112] = { en = "Double Thrust", skillchain = { "Transfixion" } },
   [113] = { en = "Thunder Thrust", skillchain = { "Transfixion", "Impaction" } },
   [114] = { en = "Raiden Thrust", skillchain = { "Transfixion", "Impaction" } },
@@ -208,6 +222,7 @@ skills.weapon_skills = {
   [123] = { en = "Sonic Thrust", skillchain = { "Transfixion", "Scission" } },
   [124] = { en = "Camlann's Torment", skillchain = { "Light", "Fragmentation" } },
   [125] = { en = "Stardiver", skillchain = { "Gravitation", "Transfixion" }, aeonic = "Darkness", weapon = "Trishula" },
+  [126] = { en = "Diarmuid", skillchain = { "Transfixion", "Scission", "Gravitation" } },
   [128] = { en = "Blade: Rin", skillchain = { "Transfixion" } },
   [129] = { en = "Blade: Retsu", skillchain = { "Scission" } },
   [130] = { en = "Blade: Teki", skillchain = { "Reverberation" } },
@@ -222,6 +237,7 @@ skills.weapon_skills = {
   [139] = { en = "Blade: Yu", skillchain = { "Reverberation", "Scission" } },
   [140] = { en = "Blade: Hi", skillchain = { "Darkness", "Gravitation" } },
   [141] = { en = "Blade: Shun", skillchain = { "Fusion", "Impaction" }, aeonic = "Light", weapon = "Heishi Shorinken" },
+  [142] = { en = "Zesho Meppo", skillchain = { "Induration", "Reverberation", "Fusion" } },
   [144] = { en = "Tachi: Enpi", skillchain = { "Transfixion", "Scission" } },
   [145] = { en = "Tachi: Hobaku", skillchain = { "Induration" } },
   [146] = { en = "Tachi: Goten", skillchain = { "Transfixion", "Impaction" } },
@@ -242,6 +258,7 @@ skills.weapon_skills = {
     weapon = "Dojikiri Yasutsuna",
   },
   [158] = { en = "Tachi: Suikawari", skillchain = { "Fusion" } },
+  [159] = { en = "Tachi: Mumei", skillchain = { "Detonation", "Compression", "Distortion" } },
   [160] = { en = "Shining Strike", skillchain = { "Impaction" } },
   [161] = { en = "Seraph Strike", skillchain = { "Impaction" } },
   [162] = { en = "Brainshaker", skillchain = { "Reverberation" } },
@@ -284,6 +301,7 @@ skills.weapon_skills = {
   [201] = { en = "Refulgent Arrow", skillchain = { "Reverberation", "Transfixion" } },
   [202] = { en = "Jishnu's Radiance", skillchain = { "Light", "Fusion" } },
   [203] = { en = "Apex Arrow", skillchain = { "Fragmentation", "Transfixion" }, aeonic = "Light", weapon = "Fail-Not" },
+  [204] = { en = "Sarv", skillchain = { "Transfixion", "Scission", "Gravitation" } },
   [208] = { en = "Hot Shot", skillchain = { "Liquefaction", "Transfixion" } },
   [209] = { en = "Split Shot", skillchain = { "Reverberation", "Transfixion" } },
   [210] = { en = "Sniper Shot", skillchain = { "Liquefaction", "Transfixion" } },
@@ -297,11 +315,19 @@ skills.weapon_skills = {
   [219] = { en = "Numbing Shot", skillchain = { "Induration", "Detonation", "Impaction" } },
   [220] = { en = "Wildfire", skillchain = { "Darkness", "Gravitation" } },
   [221] = { en = "Last Stand", skillchain = { "Fusion", "Reverberation" }, aeonic = "Light", weapon = "Fomalhaut" },
+  [222] = { en = "Terminus", skillchain = { "Induration", "Reverberation", "Fusion" } },
   [224] = { en = "Exenterator", skillchain = { "Fragmentation", "Scission" }, aeonic = "Light", weapon = "Aeneas" },
   [225] = { en = "Chant du Cygne", skillchain = { "Light", "Distortion" } },
   [226] = { en = "Requiescat", skillchain = { "Gravitation", "Scission" }, aeonic = "Darkness", weapon = "Sequence" },
   [227] = { en = "Knights of Rotund", skillchain = { "Light" } },
   [228] = { en = "Final Paradise", skillchain = { "Light" } },
+  [229] = { en = "Fast Blade II", skillchain = { "Fusion" } },
+  [230] = { en = "Dragon Blow", skillchain = { "Distortion" } },
+  [231] = { en = "Maru Kala", skillchain = { "Detonation", "Compression", "Distortion" } },
+  [232] = { en = "Ruthless Stroke", skillchain = { "Liquefaction", "Impaction", "Fragmentation" } },
+  [233] = { en = "Imperator", skillchain = { "Detonation", "Compression", "Distortion" } },
+  [234] = { en = "Dagda", skillchain = { "Transfixion", "Scission", "Gravitation" } },
+  [235] = { en = "Oshala", skillchain = { "Induration", "Reverberation", "Fusion" } },
   [238] = { en = "Uriel Blade", skillchain = { "Light", "Fragmentation" } },
   [239] = { en = "Glory Slash", skillchain = { "Light", "Fusion" } },
 }
