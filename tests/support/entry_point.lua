@@ -317,6 +317,9 @@ local function build_windower(boot)
         return {}
       end,
       set_equip = function() end,
+      get_item = function(...)
+        boot.item_moves[#boot.item_moves + 1] = { ... }
+      end,
     },
   }
 end
@@ -496,6 +499,8 @@ function M.boot(options)
     last_incoming_asked = {},
     -- Every windower.ffxi.get_items call, with the arguments it was given.
     item_reads = {},
+    -- Every windower.ffxi.get_item call: bag, slot, count.
+    item_moves = {},
     items = {},
     last_incoming_raises = false,
     player = { name = "Tester", vitals = { hp = 1000, hpp = 100, mp = 500, mpp = 100, tp = 0 } },

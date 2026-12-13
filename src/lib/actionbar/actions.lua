@@ -427,7 +427,8 @@ local function new(deps)
         return nil, hint
       end
       -- A reraise gear rung answers enchanteditem's own plan, which runs
-      -- exactly as an `enchanteditem` slot's does.
+      -- exactly as an `enchanteditem` slot's does; a rung whose item is in
+      -- another bag answers a pull plan for the same scheduler.
       if type(command) == "table" then
         return { kind = "enchanted", plan = command }
       end

@@ -944,6 +944,13 @@ describe("entry point", function()
       end
     end)
 
+    it("can ask the client to move an item into the inventory, and no bar can", function()
+      boot.service_deps.get_item(5, 7, 1)
+      assert.are.same({ { 5, 7, 1 } }, boot.item_moves)
+      assert.is_nil(boot.ctxs.crossbar.get_item)
+      assert.is_nil(boot.ctxs.hotbar.get_item)
+    end)
+
     it("hears every chunk before the components, with the one parse", function()
       boot.action = { category = 8, param = 144, targets = { { id = 1, actions = {} } } }
       boot.chunk(ACTION, "raw action bytes")

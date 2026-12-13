@@ -255,14 +255,8 @@ function counters.tool_display(tool_id, counts, main_job)
   end
   counts = counts or {}
   local plain = counts[tool_id] or 0
-  local master = MASTER_TOOL_LOOKUP[tool_id]
-  local total = plain
-  if master ~= nil then
-    local owning_job = master == TRUMP_CARD and "COR" or "NIN"
-    if main_job == owning_job then
-      total = total + (counts[master] or 0)
-    end
-  end
+  local master = counters.tool_sources(tool_id, main_job)[2]
+  local total = plain + (master ~= nil and counts[master] or 0)
   local color = "red"
   if plain > 50 then
     color = "green"
@@ -275,6 +269,20 @@ function counters.tool_display(tool_id, counts, main_job)
     color = color,
     zero = total == 0,
   }
+end
+
+--- The item ids that can pay for a tool, the plain tool first: its master
+--- too on the owning main job, the rule tool_display totals by.
+function counters.tool_sources(tool_id, main_job)
+  if tool_id == nil then
+    return {}
+  end
+  local sources = { tool_id }
+  local master = MASTER_TOOL_LOOKUP[tool_id]
+  if master ~= nil and main_job == (master == TRUMP_CARD and "COR" or "NIN") then
+    sources[#sources + 1] = master
+  end
+  return sources
 end
 
 --- What the count corner shows for a plain `item` binding: how many the bag

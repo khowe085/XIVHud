@@ -62,6 +62,10 @@ local function resources()
     bags = {
       [0] = { id = 0, en = "Inventory", equippable = true },
       [3] = { id = 3, en = "Temporary", equippable = false },
+      [1] = { id = 1, en = "Safe", equippable = false },
+      [5] = { id = 5, en = "Satchel", equippable = false },
+      [6] = { id = 6, en = "Sack", equippable = false },
+      [7] = { id = 7, en = "Case", equippable = false },
     },
   }
 end
@@ -80,6 +84,7 @@ local function world(opts)
     commands = {},
     ipc = {},
     equips = {},
+    pulls = {},
     now = 0,
     time = 1000000,
     suppressed = false,
@@ -180,6 +185,9 @@ local function world(opts)
         end
       end
     end,
+    get_item = not opts.no_get_item and function(bag, slot, count)
+      env.pulls[#env.pulls + 1] = { bag, slot, count }
+    end or nil,
     -- One ext for every item unless a test gives an item its own.
     decode_extdata = function(item)
       return env.ext_by_id ~= nil and env.ext_by_id[item.id] or env.ext
@@ -261,6 +269,207 @@ describe("the action service", function()
       assert.are.equal("Reraise is already active", service.builtin("reraise"))
       assert.are.same({}, env.commands)
       assert.are.same({}, env.equips)
+    end)
+  end)
+
+  --[[ A ladder item that is only in the satchel, sack or case: one is moved
+       into the inventory and used when it lands (Kevin, 2026-12-12). ]]
+  describe("a ladder item in another bag", function()
+    local HI_RERAISER = 4173
+    local USE = 'input /item "Hi-Reraiser" <me>'
+
+    local function stored(bag)
+      local service, env = world()
+      env.items[0] = { enabled = true, max = 80, count = 0 }
+      env.items[bag or 5] = { enabled = true, { id = HI_RERAISER, slot = 7, count = 3, status = 0 } }
+      return service, env
+    end
+
+    local function lands(env)
+      env.items[0][1] = { id = HI_RERAISER, slot = 1, count = 1, status = 0 }
+    end
+
+    it("moves one into the inventory and uses it once it is there, saying nothing", function()
+      local service, env = stored()
+      assert.is_nil(service.builtin("reraise"))
+      assert.are.same({ { 5, 7, 1 } }, env.pulls)
+      assert.are.same({}, env.commands)
+      env.now = 0.25
+      service.tick()
+      assert.are.same({}, env.commands, "not there yet")
+      lands(env)
+      env.now = 0.5
+      service.tick()
+      assert.are.same({ USE }, env.commands)
+      assert.are.same({}, env.chat)
+      env.now = 1
+      service.tick()
+      assert.are.same({ USE }, env.commands, "used once")
+      assert.are.same({ { 5, 7, 1 } }, env.pulls)
+    end)
+
+    it("reads the inventory four times a second, not every frame", function()
+      local service, env = stored()
+      service.builtin("reraise")
+      env.now = 0.25
+      service.tick()
+      lands(env)
+      env.now = 0.3
+      service.tick()
+      assert.are.same({}, env.commands)
+      env.now = 0.5
+      service.tick()
+      assert.are.same({ USE }, env.commands)
+    end)
+
+    it("gives up after five seconds and says so", function()
+      local service, env = stored()
+      service.builtin("reraise")
+      env.now = 4.9
+      service.tick()
+      assert.are.same({}, env.chat)
+      env.now = 5
+      service.tick()
+      assert.are.same({ "Hi-Reraiser never arrived" }, env.chat)
+      lands(env)
+      env.now = 6
+      service.tick()
+      assert.are.same({}, env.commands, "a pull given up on uses nothing later")
+    end)
+
+    it("looks in the sack and the case too, and nowhere else", function()
+      for _, bag in ipairs({ 6, 7 }) do
+        local service, env = stored(bag)
+        service.builtin("reraise")
+        assert.are.same({ { bag, 7, 1 } }, env.pulls)
+      end
+      local service, env = stored(1)
+      assert.are.equal("no way to reraise right now", service.builtin("reraise"))
+      assert.are.same({}, env.pulls)
+    end)
+
+    it("leaves a bag the client has switched off alone", function()
+      local service, env = stored()
+      env.items[5].enabled = false
+      assert.are.equal("no way to reraise right now", service.builtin("reraise"))
+      assert.are.same({}, env.pulls)
+    end)
+
+    it("refuses with a hint when the inventory is full, moving nothing", function()
+      local service, env = stored()
+      env.items[0] = { enabled = true, max = 1, count = 1, { id = 4181, slot = 1, count = 1, status = 0 } }
+      assert.are.equal("Hi-Reraiser is in your satchel - inventory full", service.builtin("reraise"))
+      assert.are.same({}, env.pulls)
+    end)
+
+    it("counts the occupied slots where the client reports no count", function()
+      local service, env = stored()
+      env.items[0] = { enabled = true, max = 1, { id = 4181, slot = 1, count = 1, status = 0 } }
+      assert.are.equal("Hi-Reraiser is in your satchel - inventory full", service.builtin("reraise"))
+    end)
+
+    it("pulls nothing where the client cannot be asked to move an item", function()
+      local service, env = world({ no_get_item = true })
+      env.items[0] = { enabled = true, max = 80, count = 0 }
+      env.items[5] = { enabled = true, { id = HI_RERAISER, slot = 7, count = 3, status = 0 } }
+      assert.are.equal("no way to reraise right now", service.builtin("reraise"))
+    end)
+
+    it("is one wait at a time, like a warm-up", function()
+      local service, env = stored()
+      service.builtin("reraise")
+      service.builtin("reraise")
+      assert.are.same({ { 5, 7, 1 } }, env.pulls)
+      assert.are.same({ "item already in progress - Hi-Reraiser" }, env.chat)
+    end)
+
+    it("goes from a bar slot as it does from the verb", function()
+      local service, env = stored()
+      env.config.queue = "on"
+      service.fire({ type = "reraise" }, {})
+      assert.are.same({ { 5, 7, 1 } }, env.pulls)
+      lands(env)
+      env.now = 0.25
+      service.tick()
+      assert.are.same({ USE }, env.commands)
+    end)
+
+    local function act(category)
+      return { actor_id = 777, category = category, param = category == 8 and 24931 or 1, targets = {} }
+    end
+
+    it("sends a typed verb's use at once, cast or no: typed commands are never held", function()
+      local service, env = stored()
+      env.config.queue = "on"
+      service.builtin("reraise")
+      service.on_chunk(0x028, "raw", act(8))
+      lands(env)
+      env.now = 0.25
+      service.tick()
+      assert.are.same({ USE }, env.commands)
+    end)
+
+    it("answers a ladder pressed again while the pull is out, landed or not, and uses it once", function()
+      for _, press in ipairs({
+        function(service)
+          service.builtin("reraise")
+        end,
+        function(service)
+          service.fire({ type = "reraise" }, {})
+        end,
+      }) do
+        local service, env = stored()
+        press(service)
+        lands(env)
+        press(service)
+        assert.are.same({ "item already in progress - Hi-Reraiser" }, env.chat)
+        assert.are.same({}, env.commands)
+        env.now = 0.25
+        service.tick()
+        assert.are.same({ USE }, env.commands)
+      end
+    end)
+
+    it("leaves every other press alone while a pull is out", function()
+      local service, env = stored()
+      service.builtin("reraise")
+      service.fire({ type = "ma", action = "Cure", target = "t" }, {})
+      assert.are.same({ 'input /ma "Cure" <t>' }, env.commands)
+    end)
+
+    it("holds a bar slot's use through a cast and its lock when the item lands in one", function()
+      local service, env = stored()
+      env.config.queue = "on"
+      service.fire({ type = "reraise" }, {})
+      service.on_chunk(0x028, "raw", act(8))
+      lands(env)
+      env.now = 0.25
+      service.tick()
+      assert.are.same({}, env.commands, "held: sent now, the game would refuse it")
+      service.on_chunk(0x028, "raw", act(4))
+      env.now = env.now + 3.01
+      service.tick()
+      assert.are.same({ USE }, env.commands)
+    end)
+
+    it("tries the pull where the client does not say how large the inventory is", function()
+      local service, env = stored()
+      env.items[0] = { enabled = true }
+      service.builtin("reraise")
+      assert.are.same({ { 5, 7, 1 } }, env.pulls)
+    end)
+
+    it("is dropped by suppression, as a warm-up is", function()
+      local service, env = stored()
+      service.builtin("reraise")
+      env.suppressed = true
+      env.now = 0.25
+      service.tick()
+      env.suppressed = false
+      lands(env)
+      env.now = 0.5
+      service.tick()
+      assert.are.same({}, env.commands)
     end)
   end)
 
