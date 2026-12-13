@@ -1649,6 +1649,28 @@ describe("the action service", function()
       assert.is_false(service.queue.busy())
     end)
 
+    it("locks as after a spell once an item the items resource gives slots is used", function()
+      local service, env = queued()
+      service.on_chunk(ACTION, "raw", act(5, 26123))
+      env.now = env.now + 2.69
+      service.tick()
+      assert.is_true(service.queue.busy())
+      env.now = env.now + 0.02
+      service.tick()
+      assert.is_false(service.queue.busy())
+    end)
+
+    it("locks for the item's second once an item with no slots there is used", function()
+      local service, env = queued()
+      service.on_chunk(ACTION, "raw", act(5, 4181))
+      env.now = env.now + 0.99
+      service.tick()
+      assert.is_true(service.queue.busy())
+      env.now = env.now + 0.02
+      service.tick()
+      assert.is_false(service.queue.busy())
+    end)
+
     describe("a weaponskill's target", function()
       local MOB = 17000001
       -- A raw outgoing 0x01A for a weaponskill at MOB, its id at 0x04.

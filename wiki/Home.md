@@ -412,12 +412,12 @@ off, every press goes at once and the game decides.
   and it is not sent again. Keep pressing and it goes as the wait ends. A
   cursor slot's OK is the exception: it is held to the end of the wait as
   usual, since a refused pick would cost you a second cursor. After a job
-  ability or an item the whole wait is
-  that last second, being a second or less. A press made sooner, during the
-  cast or earlier in the wait, is held as usual, and so is one whose own
-  recast is still running, and so is every press in the wait after anything
-  that was interrupted: the game has refused one sent there, or never
-  answered it. This is for addons that act the moment you can:
+  ability or an item that is used up the whole wait is that last second,
+  being a second or less. A press made sooner, during the cast or earlier in
+  the wait, is held as usual, and so is one whose own recast is still
+  running, and so is every press in the wait after anything that was
+  interrupted, or after using an item you wear: the game has refused one sent
+  there, or never answered it. This is for addons that act the moment you can:
   GearSwap's automatic casts leave a hair before a held press would, and a
   held press could sit behind one automatic cast after another. GearSwap waits
   when it sees you pressing, and a held press is one it never sees - a cursor
@@ -481,10 +481,10 @@ finishes:
 
 | Kind | Shipped wait | After |
 | --- | --- | --- |
-| `spell` | 2.7 seconds | a spell |
+| `spell` | 2.7 seconds | a spell, or using an item you wear, such as an enchanted ring |
 | `weaponskill` | 2.4 seconds | a weaponskill, or your own monster skill in Monstrosity |
 | `ability` | 0.5 seconds | a job ability |
-| `item` | 1 second | an item |
+| `item` | 1 second | an item that is used up, such as a potion |
 | `ranged` | 1 second | a ranged attack; an estimate, since nobody has measured this one |
 | `interrupted` | 2.7 seconds | a spell, weaponskill, item or ranged attack that was interrupted |
 

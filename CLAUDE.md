@@ -1119,7 +1119,9 @@ into one were refused twice, started once and once drew no answer at all, on an 
 Rabblerouser in Sheol C (2026-11-26): 2s waiting on it, then GearSwap, waiting on it too,
 dropped the next press and cast its own Nat. Meditation, and Kevin mashed from 1000 TP to
 the cap before Expiacion went. Every send after +2.23 into an interrupt's lock has been
-accepted, and the lock's end is +2.7. **Nor is a cursor's OK ever let go in that last
+accepted, and the lock's end is +2.7. **Nor is the lock after a piece of gear's use**, a ring's
+enchantment (Kevin, 2026-12-13: "Hold to the lock's end"; see the lock lengths below). **Nor is
+a cursor's OK ever let go in that last
 second, whatever the lock** (Kevin,
 2026-12-03: "Hold cursor OKs"): its cast is held to the lock's end, as any OK made in a
 lock is, whatever its kind. It was let go as a press is until then, and a pick is no mash.
@@ -1142,8 +1144,8 @@ seconds of the bar sending anything - a press it let through, a release, an OK's
 which is what keeps that
 second send from counting (1.08 to 1.12s after the ability left, 69 of 69). **What it
 costs**, accepted: a SINGLE press made in that second is refused and lost where it was
-held (a cursor's OK was too, until 2026-12-03), and after an ability or an item, whose
-lock is a second
+held (a cursor's OK was too, until 2026-12-03), and after an ability or an item that
+is used up, whose lock is a second
 or less, that second is the whole lock; a macro's packet, or another addon's, stands
 the bar aside as much as GearSwap's, so the last second of the lock after one no longer
 queues; the first automatic cast always gets in, and so does one within two seconds of
@@ -1290,14 +1292,30 @@ ability Weapon Bash`, row 63), and how long the game locks after one is not know
 +2.01. `ability` is 0.5 (Kevin, 2026-11-01): all 9 spells held at 0.4 started, about 0.8s
 sooner than at 1.0, and it sits a step above that. `item` is 1 on two samples, a spell at
 +0.64 and an ability at +0.86, and sits
-above them rather than at them. **It is too short after a worn item's enchantment** (Kevin's
-run of 2026-12-12 on `2f4540d`, row 29 of the plan). Five uses of an Echad, a Caliber or a
-Facility Ring finished that night, from outside the bar by the logs, and the game then refused an
+above them rather than at them. **It is the lock after an item that is used up: the use of a
+piece of gear, a ring's enchantment, locks as a spell does** (Kevin, 2026-12-13: "Yes, build
+it"; rows 29 and 65 of the plan). A finish naming an item the items resource gives `slots` -
+`enchanted.is_gear`, the test the `enchanteditem` type tells armour from a consumable by - takes
+the `spell` length, stored or shipped (`lock_after` in `queue.lua`, over the service's `is_gear`
+dep), and so does such a use whose finish never came; an item the resources cannot place locks as
+one used up. So `//hud queue lock item` sets the wait after a potion alone, and a ring's moves
+with `spell`: it is that setting and no seventh kind of its own, the author's reading of "the
+spell's lock" and his to change. **And that lock is never stood aside in** (Kevin, the same day,
+asked after a review: "Hold to the lock's end"), as an interrupt's is not. The bar stands aside
+for nearly every such use, since the game's menu, GearSwap and the bar's own `enchanteditem` slot
+all send it without the queue, and a mash let go in the lock's last second, from 1.7s in, would
+have met the game's refusal again, as three of the four below would have. The cost is the
+interrupt's: while GearSwap casts on its own, a press held there can wait behind one automatic
+cast. Both took the item's second until then. In his run of 2026-12-12 on
+`2f4540d` five uses of an Echad, a Caliber or a
+Facility Ring finished, from outside the bar by the logs, and the game then refused an
 Absorb-TP the queue released at the lock's end, 1.03s after the finish ("Unable to cast spells
 at this time."), and Origin 0.99, 1.50 and 2.25s after one ("Unable to use weapon skill.");
-Origin 2.80 and 4.19s after one started. After a consumable the lock held: Prism Powder behind
-Silent Oil left 1.03 to 1.99s after the oil's finish and started, 14 of 14. Nothing is changed
-for it. **`ranged` is unverified**, Selindrile's figure rounded up
+Origin 2.80 and 4.19s after one started. After an item used up the second held: Prism Powder
+behind Silent Oil left 1.03 to 2.05s after the oil's finish and started, 21 of 21 over that
+session, and an Origin released 1.00s after Echo Drops' finish started. **Unverified in a live
+client**, and that the spell's is the right length there: those sends put the game's lock
+between 2.25 and 2.80s. **`ranged` is unverified**, Selindrile's figure rounded up
 to a second. Mash
 an in-game macro through a lock in `debug` - bar presses are held and never test
 the edge - and the last refusal and the first start bracket the real one. The

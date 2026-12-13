@@ -18,6 +18,8 @@ local function world(opts)
     recast = {},
     names = {},
     casts = { spell = {}, item = {} },
+    -- The items that are pieces of gear rather than used up, by id.
+    gear = {},
     blocked = nil,
     pins = {},
     -- The id under each target token, and how often the queue asked for one.
@@ -76,6 +78,11 @@ local function world(opts)
     cast_seconds = function(kind, id)
       return env.casts[kind] ~= nil and env.casts[kind][id] or nil
     end,
+    -- Strict about its id, as a lookup in the client's resources may be.
+    is_gear = opts.is_gear ~= false and function(id)
+      assert(type(id) == "number", "asked whether no item is gear")
+      return env.gear[id] == true
+    end or nil,
     arrow_up = function()
       return env.arrow_up == true
     end,
@@ -3006,6 +3013,99 @@ describe("the action queue", function()
       end)
     end
 
+    --[[ Five uses of an Echad, a Caliber or a Facility Ring finished in Kevin's
+         run of 2026-12-12, and the game then refused a spell released 1.03s
+         after one and Origin 0.99, 1.50 and 2.25s after one, while Origin 2.80
+         and 4.19s after one started. After an item that is used up the item's
+         own second held, that night and the day after: Prism Powder behind
+         Silent Oil 21 times of 21, and an Origin sent 1.02s after Echo Drops. ]]
+    describe("after the use of a piece of gear", function()
+      local RING = 26164
+
+      local function use_ring(queue, env)
+        env.gear[RING] = true
+        queue.on_action(start_of(9, RING))
+        queue.on_action(action(5, RING))
+      end
+
+      it("locks as long as after a spell", function()
+        local queue, env = world()
+        use_ring(queue, env)
+        env.now = env.now + 2.69
+        assert.is_true(queue.busy())
+        env.now = env.now + 0.02
+        assert.is_false(queue.busy())
+      end)
+
+      it("goes by the spell's stored length, whatever the item's", function()
+        local queue, env = world()
+        env.locks = { spell = 2, item = 0.3 }
+        use_ring(queue, env)
+        env.now = env.now + 1.99
+        assert.is_true(queue.busy())
+        env.now = env.now + 0.02
+        assert.is_false(queue.busy())
+      end)
+
+      it("says the length it locked for", function()
+        local queue, env = world({ mode = "debug" })
+        use_ring(queue, env)
+        assert.is_not_nil(logged(env):find("finish item, lock 2.70s", 1, true), logged(env))
+      end)
+
+      it("locks that long when the finish never came, before a tick and after one", function()
+        for _, ticked in ipairs({ false, true }) do
+          local queue, env = world()
+          env.gear[RING] = true
+          env.casts.item[RING] = 2
+          queue.on_action(start_of(9, RING))
+          env.now = env.now + 3.01
+          if ticked then
+            queue.step()
+          end
+          env.now = env.now + 2.68
+          assert.is_true(queue.busy(), ticked and "after a tick" or "before one")
+          env.now = env.now + 0.02
+          assert.is_false(queue.busy(), ticked and "after a tick" or "before one")
+        end
+      end)
+
+      it("locks an item for the item's second where nothing says what is gear", function()
+        local queue, env = world({ is_gear = false })
+        use_ring(queue, env)
+        env.now = env.now + 0.99
+        assert.is_true(queue.busy())
+        env.now = env.now + 0.02
+        assert.is_false(queue.busy())
+      end)
+
+      it("locks an item whose finish names nothing for the item's second", function()
+        local queue, env = world()
+        env.gear[RING] = true
+        local finish = action(5, RING)
+        finish.param = nil
+        queue.on_action(finish)
+        env.now = env.now + 0.99
+        assert.is_true(queue.busy())
+        env.now = env.now + 0.02
+        assert.is_false(queue.busy())
+      end)
+
+      it("asks what is gear of an item's finish alone", function()
+        local queue, env = world()
+        env.gear[INTERRUPTED] = true
+        env.gear[31] = true
+        env.locks = { interrupted = 0.5 }
+        start_cast(queue)
+        queue.on_action(action(8, INTERRUPTED))
+        env.now = env.now + 0.51
+        assert.is_false(queue.busy(), "an interrupt, whose param is some gear's id")
+        queue.on_action(action(6, 31))
+        env.now = env.now + 0.51
+        assert.is_false(queue.busy(), "an ability whose id is some gear's")
+      end)
+    end)
+
     --[[ Three of Kevin's sends went out +0.68, +1.23 and +1.49 after a category 4
          that had no start, all accepted, so nothing locks after one. They came
          a melee round apart while he was paralyzed. ]]
@@ -5577,6 +5677,60 @@ describe("the action queue", function()
         falls(queue, MOB)
         queue.step()
         env.now = env.now + 1.5
+        assert.is_false(queue.press(BLADE, BLADE_COMMAND))
+      end)
+    end)
+
+    --[[ A ring's use is no send of the queue's, so the bar stands aside for
+         nearly every one. In Kevin's run of 2026-12-12 an Origin sent 2.25s
+         after an Echad Ring's finish was refused and one 2.80s after it
+         started, so a mash let go in the last second of that lock would meet
+         the refusal again (Kevin, 2026-12-13: "Hold to the lock's end"). ]]
+    describe("in the lock after a piece of gear's use", function()
+      local RING = 26164
+
+      -- A ring used from the game's menu: its packet and its start.
+      local function outside_ring_starts(queue, env)
+        env.gear[RING] = true
+        queue.on_outgoing(0x037, "item use")
+        queue.on_action(start_of(9, RING))
+      end
+
+      local function outside_ring_use(queue, env)
+        outside_ring_starts(queue, env)
+        queue.on_action(action(5, RING))
+      end
+
+      it("holds a press made in the lock's last second, and sends it at the lock's end", function()
+        local queue, env = world()
+        outside_ring_use(queue, env)
+        env.now = env.now + 2.25
+        assert.is_true(queue.press(BLADE, BLADE_COMMAND))
+        assert.are.equal(BLADE_COMMAND, queue.held().command)
+        env.now = env.now + 0.44
+        assert.is_nil(queue.step())
+        env.now = env.now + 0.02
+        assert.are.equal(BLADE_COMMAND, queue.step())
+      end)
+
+      it("holds one in the last second of the lock a lost finish is counted into", function()
+        local queue, env = world()
+        env.casts.item[RING] = 2
+        outside_ring_starts(queue, env)
+        env.now = env.now + 3.01
+        queue.step()
+        env.now = env.now + 2
+        assert.is_true(queue.press(BLADE, BLADE_COMMAND))
+        assert.are.equal(BLADE_COMMAND, queue.held().command)
+      end)
+
+      it("stands aside again once a finish has replaced that lock", function()
+        local queue, env = world()
+        outside_ring_use(queue, env)
+        env.now = env.now + 0.5
+        queue.on_outgoing(0x01A, outgoing_action(ABILITY, 31))
+        queue.on_action(action(6, 31))
+        env.now = env.now + 0.1
         assert.is_false(queue.press(BLADE, BLADE_COMMAND))
       end)
     end)

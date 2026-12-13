@@ -90,7 +90,15 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
      at 1.0, and it ships a step above that.
 
      `item` rests on two samples: a spell +0.64 after one started and an ability
-     +0.86 after one went, so it sits above them rather than at them.
+     +0.86 after one went, so it sits above them rather than at them. It is the
+     lock after an item that is used up. The use of a piece of GEAR, a ring's
+     enchantment, takes the spell's (Kevin, 2026-12-13): after five uses of an
+     Echad, a Caliber or a Facility Ring the game refused a spell released
+     1.03s on and Origin 0.99, 1.50 and 2.25s on, and took Origin 2.80 and
+     4.19s on, while this second held after every item used up - Prism Powder
+     behind Silent Oil 21 times of 21, an Origin sent 1.02s after Echo Drops
+     (his session of 2026-12-12 and 12-13). UNVERIFIED that the spell's is the
+     right length there: those sends bracket the game's between 2.25 and 2.80.
 
      `ranged` is UNVERIFIED: Selindrile's is the only figure there is, and it is
      rounded up to a second.
@@ -467,8 +475,9 @@ local function new(deps)
   local fallen = {}
   -- Standing aside: a packet the bar did not send has left. See on_outgoing.
   local aside = false
-  -- Whether the lock running is an interrupt's, which nothing stands aside in.
-  local interrupt_lock = false
+  -- Whether the lock running is one nothing stands aside in: an interrupt's, or
+  -- the one after a piece of gear's use. See yielding.
+  local unyielding = false
   -- When the bar last sent anything, and whether the packet `sent_until`
   -- waits on an answer to was its own.
   local bar_sent_at, sent_ours = nil, false
@@ -512,6 +521,15 @@ local function new(deps)
     return LOCK_SECONDS[kind]
   end
 
+  --- The lock a finish of `kind` starts, `id` being what that finish names, and
+  --- whether it was the use of a piece of gear: that locks as a spell does (see
+  --- LOCK_SECONDS), and an item nothing can place is taken for one that is used
+  --- up.
+  local function lock_after(kind, id)
+    local gear = kind == "item" and deps.is_gear ~= nil and type(id) == "number" and deps.is_gear(id) == true
+    return self.lock(gear and "spell" or kind), gear
+  end
+
   local function note(line)
     if self.mode() == "debug" then
       deps.log(("queue %.2f: %s"):format(now(), line))
@@ -542,7 +560,7 @@ local function new(deps)
          unless it was the 30s backstop, which drops rather than locks. ]]
     local waited = acting_until
     if waited ~= nil and open_until ~= nil and waited < open_until then
-      waited = waited + self.lock(acting_kind)
+      waited = waited + lock_after(acting_kind, acting_id)
     end
     return running(sent_until) or running(waited) or running(lock_until)
   end
@@ -926,9 +944,15 @@ local function new(deps)
        refused twice and once never answered at all - a 10s stall, the press
        waiting 2s on that answer and GearSwap, waiting on it too, dropping the
        next and casting first - and started once, where every send after
-       +2.23 has been accepted. Held, a press goes at the lock's end. ]]
+       +2.23 has been accepted. Held, a press goes at the lock's end.
+
+       Nor in the lock after a piece of gear's use (Kevin, 2026-12-13: "Hold
+       to the lock's end"). The bar stands aside for nearly every one, a
+       ring's use being no send of the queue's, and a mash let go from 1.7s
+       into that lock would meet the game's refusal, as an Origin did 2.25s
+       after an Echad Ring's finish. ]]
   local function yielding()
-    if not aside or interrupt_lock or acting_until ~= nil or running(sent_until) or not running(lock_until) then
+    if not aside or unyielding or acting_until ~= nil or running(sent_until) or not running(lock_until) then
       return false
     end
     return lock_until - now() <= ASIDE_SECONDS
@@ -989,7 +1013,7 @@ local function new(deps)
     flown = nil
     answered()
     ended()
-    lock_until, finished_at, interrupt_lock = nil, nil, false
+    lock_until, finished_at, unyielding = nil, nil, false
     aside, bar_sent_at = false, nil
     fighting = nil
     -- Not a fresh table each time: this runs every frame while the queue is off.
@@ -1528,7 +1552,7 @@ local function new(deps)
       acting_kind = started
       acting_id = id
       acting_target = first_target(act)
-      lock_until, interrupt_lock = nil, false
+      lock_until, unyielding = nil, false
       -- Any start says the last cast of the bar's own is over, however it ended.
       if flown ~= nil and flown.lock_until == nil then
         grounded()
@@ -1546,7 +1570,7 @@ local function new(deps)
     local began = flying()
     local same_spell = finished ~= "spell" or acting_id == nil or act.param == acting_id
     local own = began and (ends_weaponskill or ((finished or started) == acting_kind and same_spell))
-    local lock
+    local lock, gear
     if ends_weaponskill then
       lock = self.lock("weaponskill")
       local message = first_message(act)
@@ -1557,7 +1581,7 @@ local function new(deps)
         )
       )
     else
-      lock = self.lock(finished or "interrupted")
+      lock, gear = lock_after(finished or "interrupted", act.param)
       note(("%s, lock %.2fs"):format(finished ~= nil and "finish " .. finished or "interrupted " .. started, lock))
       if finished == "spell" then
         learn_cast_time(act)
@@ -1566,7 +1590,7 @@ local function new(deps)
     ended()
     finished_at = now()
     lock_until = finished_at + lock
-    interrupt_lock = finished == nil
+    unyielding = finished == nil or gear == true
     local went = finished ~= nil and not ends_weaponskill
     if own and went then
       landed(lock_until)
@@ -1717,7 +1741,8 @@ local function new(deps)
          from a packet the bar did not send until one of the bar's own is
          accepted, or nothing is busy, a press made in a lock's last second
          goes as it is: refused, as before the queue, but seen - except in an
-         interrupt's lock, where it is held to the end (see yielding). A press made
+         interrupt's lock or a piece of gear's, where it is held to the end
+         (see yielding). A press made
          sooner is held as ever: in the cast, or with a send unanswered, it
          could only be refused, and GearSwap takes that refusal for the end of
          the cast it is in. A macro's packet stands the bar aside as much, with
@@ -1806,7 +1831,7 @@ local function new(deps)
         grounded()
       end
       ended()
-      lock_until, interrupt_lock = finished_at + lock, false
+      lock_until, unyielding = finished_at + lock, false
       note(("the target died, no finish to come, lock %.2fs"):format(lock))
     end
   end
@@ -1839,11 +1864,11 @@ local function new(deps)
       end
     end
     if acting_until ~= nil and clock >= acting_until then
-      local lock = self.lock(acting_kind)
+      local lock, gear = lock_after(acting_kind, acting_id)
       local went_by = acting_seen ~= nil and (", going by the %.2fs seen"):format(acting_seen) or ""
       note(("no finish yet for the last start, lock %.2fs%s"):format(lock, went_by))
       finished_at, acting_until = acting_until, nil
-      lock_until, interrupt_lock = finished_at + lock, false
+      lock_until, unyielding = finished_at + lock, gear
       -- The wait's end is taken for the finish, here as everywhere.
       if flying() then
         landed(lock_until)

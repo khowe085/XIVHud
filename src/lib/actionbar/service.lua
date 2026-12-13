@@ -882,6 +882,10 @@ local function new(deps)
       local entry = book ~= nil and book[id] or nil
       return type(entry) == "table" and entry.cast_time or nil
     end,
+    is_gear = function(id)
+      local book = resources ~= nil and resources.items or nil
+      return enchanted.is_gear(book ~= nil and book[id] or nil)
+    end,
     -- `<st>` answers only while a cursor is up: the subtarget bar reads the same
     -- and disappears without one (Kevin, 2026-10-31).
     arrow_up = function()
