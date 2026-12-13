@@ -664,7 +664,7 @@ twice after all, by the limit, 0.98s later than the first tap past the lock woul
 it. Nine minutes before, the same mash had got through sooner: the tap 0.31s past the lock
 came 0.59s after the tap before it, read as a press of its own for that gap, and went. Origin
 again was the second weaponskill on 13 of that run's 14 Sekkanoki uses, 11 of them on a press
-of its own. It had not come up until then. Sekkanoki was used 19 times in his run of
+of its own, and on eight of nine the day after, where no `TP unspent` line was written. It had not come up until then. Sekkanoki was used 19 times in his run of
 2026-12-11 (DRK) and no `TP unspent` line was written: the taps of the first weaponskill
 stopped inside its lock every time. Fifteen of the 19 were Origin once and then Entropy, and
 three a second Origin on a press of its own two seconds or more after the lock. Used 33
@@ -1275,7 +1275,9 @@ takes at the next finish. Shipped: `spell` is measured at 2.7 (Kevin's logs,
 2026-10-31): the server answers on a 0.4s beat, a send
 reaching the beat near +2.8 is a coin toss (refused up to +2.58, accepted down to
 +2.19), and every send from +2.66 on made the next beat and was accepted. Over about
-250 releases at 2.7, none was refused by the lock. `weaponskill` is measured at 2.4:
+250 releases at 2.7, none was refused by the lock. A Fire III cast from outside the bar 2.65s
+after a spell's finish was refused (2026-12-13), later than that +2.58, and a Trust cast at
++2.60 started the same day. `weaponskill` is measured at 2.4:
 sends at +2.09 went one each way, shorter ones were refused, and all 27 releases
 were accepted, where bg-wiki
 says 2.0. **Three releases at its end were refused** (Kevin's run of 2026-12-11, DRK in
@@ -1285,7 +1287,7 @@ Resort 2.42s after a weaponskill's finish and Absorb-TP 2.43s after one twice, o
 `da21bbb`): Absorb-TP three times and Meditate once, 2.42 to 2.44s after a weaponskill's
 finish, while all 14 sends 2.51 to 2.78s after one were taken. Three more of 77 in the run
 after that (`2f4540d`): Absorb-TP twice and Dread Spikes, 2.43 and 2.44s after one. Ten of
-299 over the three runs, eight of them spells. Why is not known. **An ability whose finish
+299 over the three runs, eight of them spells, and none of 39 the day after (2026-12-13). Why is not known. **An ability whose finish
 comes as a category 3 packet locks as a weaponskill**, 2.4s where an ability's is 0.5: Weapon
 Bash did three times in that run and twice in each of the two after it (`finish weaponskill` after `out
 ability Weapon Bash`, row 63), and how long the game locks after one is not known. `interrupted` takes the spell's 2.7, refused up to +2.23 and accepted down to
