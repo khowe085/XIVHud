@@ -903,6 +903,13 @@ local action_service = step("building the action service", function()
     set_equip = function(...)
       return windower.ffxi.set_equip(...)
     end,
+    -- Bag, slot, count: one item out of a bag into the inventory. Unverified
+    -- in a client and reached from the input handlers, where an error counts
+    -- against lib/guard: absent, nothing is pulled; thrown, the pull's own
+    -- wait reports it as never arriving.
+    get_item = type(windower.ffxi.get_item) == "function" and function(...)
+      pcall(windower.ffxi.get_item, ...)
+    end or nil,
     decode_extdata = decode_extdata,
     random = math.random,
     -- nil when the resource library failed to load: mount roulette then sits

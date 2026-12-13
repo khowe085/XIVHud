@@ -111,6 +111,14 @@ local PENDING_LATE_TOLERANCE = 1
      equip to land, and a second for the game's warm-up stamps being whole
      seconds. A first reading inside it quietly becomes the promise. ]]
 local PENDING_PRESS_SLOP = 2
+-- Where a ladder looks for an item the inventory does not hold (Kevin,
+-- 2026-12-12): the three bags that open anywhere, by `res.bags` name.
+local STORAGE_BAGS = { satchel = true, sack = true, case = true }
+-- The bind types that walk a ladder, and so can pull.
+local LADDER_KINDS = { sneak = true, invisible = true, reraise = true }
+-- How often a pulled item is looked for in the inventory, and for how long.
+local PULL_POLL_SECONDS = 0.25
+local PULL_GIVE_UP_SECONDS = 5
 -- The buff the client raises while mounted; the draw built-in dismounts on it.
 local MOUNTED_BUFF = 252
 local ACTION_CHUNK = 0x028
@@ -313,7 +321,66 @@ local function new(deps)
     return counts
   end
 
+  --[[ The bags an item can be taken out of anywhere, found by name as the
+       temporary bag is. Without the resources library, or without a way to
+       ask the client for the move, nothing is stored anywhere and the
+       ladders pull nothing. ]]
+  local storage_bags = {}
+  if resources ~= nil and deps.get_item ~= nil then
+    for id, bag in pairs(resources.bags or {}) do
+      local name = type(bag) == "table" and type(bag.en) == "string" and bag.en:lower() or nil
+      if STORAGE_BAGS[name] then
+        storage_bags[#storage_bags + 1] = { id = id, name = name }
+      end
+    end
+    table.sort(storage_bags, function(a, b)
+      return a.id < b.id
+    end)
+  end
+
+  local function stored_item(id)
+    for _, bag in ipairs(storage_bags) do
+      local contents = read_bag(bag.id)
+      if type(contents) == "table" and contents.enabled ~= false then
+        for _, item in ipairs(contents) do
+          if type(item) == "table" and item.id == id and (item.count or 0) > 0 then
+            local entry = resources.items ~= nil and resources.items[id] or nil
+            return {
+              id = id,
+              name = type(entry) == "table" and entry.en or nil,
+              bag = bag.id,
+              slot = item.slot,
+              bag_name = bag.name,
+            }
+          end
+        end
+      end
+    end
+    return nil
+  end
+
+  -- nil where the client does not say how large the inventory is: a pull
+  -- that may not fit is then tried, and the wait gives up on it.
+  local function inventory_full()
+    local bag = read_bag(0)
+    if type(bag) ~= "table" or type(bag.max) ~= "number" then
+      return nil
+    end
+    local count = bag.count
+    if type(count) ~= "number" then
+      count = 0
+      for _, item in ipairs(bag) do
+        if type(item) == "table" and type(item.id) == "number" and item.id ~= 0 then
+          count = count + 1
+        end
+      end
+    end
+    return count >= bag.max
+  end
+
   local stealth = new_stealth({
+    stored_item = stored_item,
+    inventory_full = inventory_full,
     get_player = get_player,
     get_spells = get_spells,
     get_abilities = deps.get_abilities,
@@ -694,7 +761,8 @@ local function new(deps)
     return { mounted = mounted, weapon_drawn = weapon == "drawn" }
   end
 
-  --[[ The pending machine: equip -> wait -> use, for a ring being warmed up.
+  --[[ The pending machine: equip -> wait -> use, for a ring being warmed up,
+       or move -> wait -> use, for a ladder item pulled out of another bag.
        One at a time, whatever armed it - there is one pair of hands. ]]
   local pending_item = nil
 
@@ -775,6 +843,22 @@ local function new(deps)
     end
     if plan.type == "spell" or plan.type == "use" then
       send_command(plan.command)
+    elseif plan.type == "pull" then
+      --[[ A ladder's item or tool in the satchel, sack or case: one is
+           moved into the inventory, and `command` goes when the inventory
+           holds it. Silent unless it never arrives (Kevin, 2026-12-12). ]]
+      deps.get_item(plan.bag, plan.bag_slot, 1)
+      pending_item = {
+        pull = true,
+        noun = "item",
+        name = plan.name,
+        command = plan.command,
+        held_as = plan.held_as,
+        item_id = plan.id,
+        next_poll = frame_now() + PULL_POLL_SECONDS,
+        pull_until = frame_now() + PULL_GIVE_UP_SECONDS,
+      }
+      return
     elseif plan.type == "equip" then
       --[[ The target is resolved HERE, at the press, or the press does not
            happen: the command goes when the enchantment comes up, as much
@@ -859,16 +943,54 @@ local function new(deps)
     end
   end
 
+  --[[ One poll of a pull: is the item in the inventory yet? The inventory
+       held none at the press, so any there now is the one that was moved.
+       The use then goes as a press of the action it amounts to, so one
+       landing inside a cast or its lock is held by the queue rather than
+       sent to be refused. ]]
+  local function tick_pull(now)
+    if now >= pending_item.pull_until then
+      abort_pending(tostring(pending_item.name) .. " never arrived")
+      return
+    end
+    if now < pending_item.next_poll then
+      return
+    end
+    pending_item.next_poll = now + PULL_POLL_SECONDS
+    for _, entry in ipairs(read_bag(0) or {}) do
+      if type(entry) == "table" and entry.id == pending_item.item_id and (entry.count or 0) > 0 then
+        local command, held_as = pending_item.command, pending_item.held_as
+        abort_pending(nil)
+        local taken, instead = false, nil
+        if held_as ~= nil then
+          taken, instead = queue.press(held_as, command)
+        end
+        if instead ~= nil then
+          send_command(instead)
+        end
+        if not taken then
+          send_command(command)
+        end
+        return
+      end
+    end
+  end
+
   --[[ One poll of the equip -> wait -> use machine, from the tick: no
        coroutine sleeps, and every exit re-enables GearSwap. The poll runs
        once a second, never a whole-bag read per frame; the suppression and
-       deadline aborts check every frame, ahead of the poll gate. ]]
+       deadline aborts check every frame, ahead of the poll gate. A pull
+       keeps its own, shorter, clock. ]]
   local function tick_pending()
     if pending_item == nil then
       return
     end
     if deps.suppressed ~= nil and deps.suppressed() then
       abandon()
+      return
+    end
+    if pending_item.pull then
+      tick_pull(frame_now())
       return
     end
     if time_now() >= pending_item.deadline then
@@ -973,6 +1095,20 @@ local function new(deps)
     end
   end
 
+  --[[ A ladder pressed again while its pull is out is answered here, before
+       it is walked: once the item has landed and before the poll has seen
+       it, the walk would find one in hand and use it, and the poll would
+       then use it again - or, the first use having spent it, wait five
+       seconds for an item that already came. Any other press goes. ]]
+  local function pull_in_flight(kind)
+    kind = type(kind) == "string" and kind:lower() or kind
+    if pending_item == nil or not pending_item.pull or not LADDER_KINDS[kind] then
+      return false
+    end
+    say(pending_item.noun .. " already in progress - " .. tostring(pending_item.name))
+    return true
+  end
+
   -- Runs a resolved plan. Console strings are composed in actions.lua,
   -- where they are pure; this stays a plain send_command.
   local function execute(plan, hint)
@@ -1049,6 +1185,9 @@ local function new(deps)
     if opts.flash ~= nil then
       opts.flash()
     end
+    if pull_in_flight(record.type) then
+      return
+    end
     local plan, hint = actions.resolve(record, self.draw_state())
     if plan ~= nil and plan.kind == "command" then
       local taken, instead = queue.press(plan.held_as or record, plan.command)
@@ -1069,9 +1208,17 @@ local function new(deps)
   -- cannot run, nil when the press went - or was refused in words already
   -- said.
   function self.builtin(name, arg)
+    if pull_in_flight(name) then
+      return nil
+    end
     local plan, hint = actions.resolve_builtin(name, arg, self.draw_state())
     if plan == nil then
       return hint
+    end
+    -- Typed commands are never held by the queue, and a pull's use is no
+    -- exception: only a bar's press carries `held_as` to the landing.
+    if plan.kind == "enchanted" and type(plan.plan) == "table" and plan.plan.type == "pull" then
+      plan.plan.held_as = nil
     end
     local record = { type = type(name) == "string" and name:lower() or name, action = arg }
     if not delay_travel(record, plan) then

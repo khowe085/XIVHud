@@ -88,8 +88,16 @@ local function build(overrides)
     gear = overrides.gear or {},
     gear_items = overrides.gear_items or {},
     gear_asked = {},
+    stored = overrides.stored or {},
+    full = overrides.full,
   }
   local stealth = new_stealth({
+    stored_item = function(id)
+      return world.stored[id]
+    end,
+    inventory_full = function()
+      return world.full
+    end,
     get_player = function()
       return world.player
     end,
@@ -306,6 +314,131 @@ describe("crossbar stealth", function()
       -- have worked is worse than letting the game answer for itself.
       local stealth = build({ player = { main_job = "WAR", main_job_id = 1, main_job_level = 99 } })
       assert.equal('input /item "Silent Oil" <me>', stealth.plan("sneak"))
+    end)
+  end)
+
+  --[[ An item or a ninja tool that is only in the satchel, sack or case is
+       pulled into the inventory first (Kevin, 2026-12-12): the rung answers a
+       pull plan, which the service runs as move -> wait -> use. ]]
+  describe("an item or tool that is not in the inventory", function()
+    local OIL = 4165
+    local war = { main_job = "WAR", main_job_id = 1, main_job_level = 99 }
+    local oil_in_satchel = { id = OIL, name = "Silent Oil", bag = 5, slot = 3, bag_name = "satchel" }
+
+    local function oil(overrides)
+      overrides.player = overrides.player or war
+      overrides.gear_items = { ["Silent Oil"] = { id = OIL, en = "Silent Oil" } }
+      return build(overrides)
+    end
+
+    it("pulls the item out of the bag that holds it", function()
+      local stealth = oil({ items = { ["Silent Oil"] = 0 }, stored = { [OIL] = oil_in_satchel } })
+      local plan, hint, action = stealth.plan("sneak")
+      assert.are.same({
+        type = "pull",
+        name = "Silent Oil",
+        id = OIL,
+        bag = 5,
+        bag_slot = 3,
+        command = 'input /item "Silent Oil" <me>',
+        held_as = { type = "item", action = "Silent Oil", target = "me" },
+      }, plan)
+      assert.is_nil(hint)
+      assert.is_nil(action, "nothing to hold at the press: the use is held when the item lands")
+    end)
+
+    it("uses the one in the inventory where there is one", function()
+      local stealth = oil({ items = { ["Silent Oil"] = 2 }, stored = { [OIL] = oil_in_satchel } })
+      assert.equal('input /item "Silent Oil" <me>', stealth.plan("sneak"))
+    end)
+
+    it("still sends the item when the inventory cannot be read, pulling nothing", function()
+      local stealth = oil({ stored = { [OIL] = oil_in_satchel } })
+      assert.equal('input /item "Silent Oil" <me>', stealth.plan("sneak"))
+    end)
+
+    it("refuses with a hint when the inventory has no room for it", function()
+      local stealth = oil({ items = { ["Silent Oil"] = 0 }, stored = { [OIL] = oil_in_satchel }, full = true })
+      local plan, hint = stealth.plan("sneak")
+      assert.is_nil(plan)
+      assert.equal("Silent Oil is in your satchel - inventory full", hint)
+    end)
+
+    it("stops the ladder there, rather than reaching a lower rung", function()
+      local HI = 4173
+      local stealth, world = build({
+        player = war,
+        items = { ["Super Reraiser"] = 0, ["Hi-Reraiser"] = 0, ["Reraiser"] = 5, ["Instant Reraise"] = 0 },
+        gear_items = { ["Hi-Reraiser"] = { id = HI, en = "Hi-Reraiser" } },
+        stored = { [HI] = { id = HI, name = "Hi-Reraiser", bag = 6, slot = 1, bag_name = "sack" } },
+        full = true,
+      })
+      local plan, hint = stealth.plan("reraise")
+      assert.is_nil(plan)
+      assert.equal("Hi-Reraiser is in your sack - inventory full", hint)
+      assert.are.same({ "Wh. Rarab Cap +1" }, world.gear_asked)
+    end)
+
+    it("passes the rung by when no bag holds the item", function()
+      local stealth = oil({ items = { ["Silent Oil"] = 0 } })
+      local plan, hint = stealth.plan("sneak")
+      assert.is_nil(plan)
+      assert.equal("no way to sneak right now", hint)
+    end)
+
+    it("pulls a ninja tool and casts once it is there", function()
+      local stealth = ninja({
+        tools = {},
+        stored = { [SANJAKU] = { id = SANJAKU, name = "Sanjaku-Tenugui", bag = 7, slot = 9, bag_name = "case" } },
+      })
+      local plan, _, action = stealth.plan("sneak")
+      assert.are.same({
+        type = "pull",
+        name = "Sanjaku-Tenugui",
+        id = SANJAKU,
+        bag = 7,
+        bag_slot = 9,
+        command = 'input /ninjutsu "Monomi: Ichi" <me>',
+        held_as = { type = "ma", action = "Monomi: Ichi", target = "me" },
+      }, plan)
+      assert.is_nil(action)
+    end)
+
+    it("pulls the plain tool ahead of a master tool, and the master only for a NIN main", function()
+      local master = { id = SHIKANOFUDA, name = "Shikanofuda", bag = 5, slot = 2, bag_name = "satchel" }
+      local plain = { id = SANJAKU, name = "Sanjaku-Tenugui", bag = 5, slot = 1, bag_name = "satchel" }
+      local both = ninja({ tools = {}, stored = { [SHIKANOFUDA] = master, [SANJAKU] = plain } })
+      assert.equal(SANJAKU, both.plan("sneak").id)
+      local main = ninja({ tools = {}, stored = { [SHIKANOFUDA] = master } })
+      assert.equal(SHIKANOFUDA, main.plan("sneak").id)
+      local sub = ninja({
+        player = { main_job = "WAR", main_job_id = 1, main_job_level = 99, sub_job_id = 13, sub_job_level = 49 },
+        tools = {},
+        items = { ["Silent Oil"] = 0 },
+        stored = { [SHIKANOFUDA] = master },
+      })
+      assert.is_nil((sub.plan("sneak")))
+    end)
+
+    it("refuses a tool pull the inventory has no room for", function()
+      local stealth = ninja({
+        tools = {},
+        stored = { [SHINOBI] = { id = SHINOBI, name = "Shinobi-Tabi", bag = 5, slot = 4, bag_name = "satchel" } },
+        full = true,
+      })
+      local plan, hint = stealth.plan("invisible")
+      assert.is_nil(plan)
+      assert.equal("Shinobi-Tabi is in your satchel - inventory full", hint)
+    end)
+
+    it("pulls no tool for a ninjutsu that cannot be cast while silenced", function()
+      local stealth = ninja({
+        player = { main_job = "NIN", main_job_id = 13, main_job_level = 99, buffs = { SILENCE } },
+        tools = {},
+        items = { ["Silent Oil"] = 0 },
+        stored = { [SANJAKU] = { id = SANJAKU, name = "Sanjaku-Tenugui", bag = 5, slot = 1, bag_name = "satchel" } },
+      })
+      assert.is_nil((stealth.plan("sneak")))
     end)
   end)
 

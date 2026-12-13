@@ -63,10 +63,16 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
      from a stronger one, and the items and gear charges are not worth
      spending on a guess.
 
+     An item or a ninja tool the inventory does not hold is looked for in
+     the satchel, sack and case (Kevin, 2026-12-12) and one is pulled into
+     the inventory first - or, with no room for it, the press is refused
+     naming where it is. The order does not change: a tool in the satchel
+     still goes ahead of a Silent Oil in hand.
+
      Nothing here executes: plan() answers a command string for the widget
      to send, or - for a gear rung - the enchanteditem plan for the widget's
-     equip -> wait -> use scheduler, so the ladder stays testable without a
-     client. ]]
+     equip -> wait -> use scheduler, or a pull plan for its move -> wait ->
+     use, so the ladder stays testable without a client. ]]
 
 local counters = require("lib/actionbar/counters")
 
@@ -301,14 +307,29 @@ local function new(deps)
        question the slot corners already ask, master tools included on a NIN
        main - so a Shikanofuda alone is enough, exactly as it is for a bound
        ninjutsu slot. ]]
-  local function has_tool(spell_id, player)
-    local tool = counters.tool_for_spell(spell_id)
-    if tool == nil then
-      return true
-    end
-    local main_job = type(player) == "table" and player.main_job or nil
+  local function has_tool(tool, main_job)
     local display = counters.tool_display(tool, table_or_empty(call(deps.tool_counts)), main_job)
     return display ~= nil and not display.zero
+  end
+
+  --[[ What a rung answers for something the inventory does not hold but the
+       satchel, sack or case does (Kevin, 2026-12-12): a pull plan, which the
+       service runs as move one -> wait for it -> send `command`. With no
+       room for it the whole press is refused, naming where the item is - a
+       second answer, which ends the walk, lower rungs untried (Kevin,
+       2026-12-12, over passing the rung by). Nothing stored is no rung. ]]
+  local function pull(ids, command)
+    for _, id in ipairs(ids) do
+      local stored = call(deps.stored_item, id)
+      if type(stored) == "table" then
+        local name = stored.name or tostring(id)
+        if call(deps.inventory_full) == true then
+          return nil, name .. " is in your " .. tostring(stored.bag_name) .. " - inventory full"
+        end
+        return { type = "pull", name = name, id = id, bag = stored.bag, bag_slot = stored.slot, command = command }
+      end
+    end
+    return nil
   end
 
   local function spell_rung(rung, jobs, player)
@@ -320,13 +341,19 @@ local function new(deps)
     if type(entry) ~= "table" or type(entry.en) ~= "string" then
       return nil
     end
-    if not available(entry, jobs, player) or not has_tool(rung.id, player) then
+    if not available(entry, jobs, player) then
       return nil
     end
     if has_buff(player, SILENCE) or has_buff(player, MUTE) then
       return nil
     end
-    return line(entry.prefix or "/magic", entry.en, entry)
+    local command = line(entry.prefix or "/magic", entry.en, entry)
+    local tool = counters.tool_for_spell(rung.id)
+    local main_job = type(player) == "table" and player.main_job or nil
+    if tool == nil or has_tool(tool, main_job) then
+      return command
+    end
+    return pull(counters.tool_sources(tool, main_job), command)
   end
 
   local function ability_rung(rung, jobs)
@@ -356,11 +383,13 @@ local function new(deps)
        game's own "you do not have that item" beats refusing a press that
        might have worked. ]]
   local function item_rung(rung)
+    local command = line("/item", rung.name, nil)
     local count = call(deps.item_count, rung.name)
     if type(count) == "number" and count <= 0 then
-      return nil
+      local item = call(deps.find_item, rung.name)
+      return pull({ type(item) == "table" and item.id or nil }, command)
     end
-    return line("/item", rung.name, nil)
+    return command
   end
 
   --[[ Enchanted gear is enchanteditem's to judge - which bag, which copy,
@@ -380,17 +409,19 @@ local function new(deps)
   -- The action a picked rung amounts to, read back off the line it made.
   local function as_action(rung, command)
     local kind = RUNG_TYPES[rung.kind]
-    if kind == nil then
+    -- A pull is a plan with its own wait, as a gear rung's is.
+    if kind == nil or type(command) ~= "string" then
       return nil
     end
     local name, target = command:match('"(.*)" <(%a+)>$')
     return { type = kind, action = name, target = target }
   end
 
-  --- The command (or, for a gear rung, the enchanteditem plan) for the
-  --- first rung this character can use, or nil plus a hint naming what was
-  --- asked for. A third answer is the action that rung amounts to, in the
-  --- shape of a bound slot.
+  --- The command (or, for a gear rung, the enchanteditem plan; or a pull
+  --- plan, for an item or tool in another bag) for the first rung this
+  --- character can use, or nil plus a hint: what was asked for, or the pull
+  --- the inventory has no room for. A third answer is the action a command
+  --- amounts to, in the shape of a bound slot.
   function self.plan(which)
     local name = type(which) == "string" and which:lower() or which
     local ladder = LADDERS[name]
@@ -404,15 +435,23 @@ local function new(deps)
     end
     local jobs = job_pair(player)
     for _, rung in ipairs(ladder) do
-      local command
+      local command, refusal
       if rung.kind == "spell" then
-        command = spell_rung(rung, jobs, player)
+        command, refusal = spell_rung(rung, jobs, player)
       elseif rung.kind == "ability" then
         command = ability_rung(rung, jobs)
       elseif rung.kind == "gear" then
         command = gear_rung(rung, player)
       else
-        command = item_rung(rung)
+        command, refusal = item_rung(rung)
+      end
+      if refusal ~= nil then
+        return nil, refusal
+      end
+      -- What the use amounts to once the item lands: the service presses it
+      -- then, so the queue holds it as it would the rung itself.
+      if type(command) == "table" and command.type == "pull" then
+        command.held_as = as_action(rung, command.command)
       end
       if command ~= nil then
         return command, nil, as_action(rung, command)
