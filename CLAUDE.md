@@ -1193,10 +1193,10 @@ a bar press the queue starts no wait on - one let through on its recast, or a `c
 which it never holds - does not read as busy until its packet is seen leaving, so a use that comes
 due before then is sent beside it; and a lock that ends between the service's question and the
 queue's own check later in the same frame, the clock running on between the two, lets what is held
-go first. **Nor is a press made while a use waits kept behind it** (from review): held, it goes
-after the use, but one the bar lets go - in a lock's last second, while it stands aside - goes at
-once, and the use waits behind whatever comes of it. **Open, Kevin's call**: whether a waiting use
-should keep such a press from being let go. **Unverified in a live client.** Standing aside itself
+go first. **Nor is a press made while a use waits kept behind it** (Kevin, 2026-12-18, asked after
+a review whether a waiting use should hold such a press back: "Leave it"): held, it goes after the
+use, but one the bar lets go - in a lock's last second, while it stands aside - goes at once, and
+the use waits behind whatever comes of it. **Unverified in a live client.** Standing aside itself
 is fixed in XIVHud alone, by
 decision: nothing in GearSwap changes for it and no hook is asked of it (Kevin: "We are
 not modifying gearswap for this addon"). `debug` says `standing aside for <kind>

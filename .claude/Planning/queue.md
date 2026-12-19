@@ -3604,10 +3604,12 @@ may refuse one of the two. And the frame clock is `os.clock`, which runs on insi
 frame: a lock that ends between the service's question and the queue's own check, later
 in the same frame, lets what is held go first, and the use waits behind it.
 
-**A press made while a use waits is not kept behind it** (from review). Held, it goes
-after the use. One the bar lets go - made in a lock's last second while the bar stands
-aside - goes at once, and the use waits behind whatever comes of it: the refusal, where
-the lock refuses it, or its cast and lock, where the game takes it. **Open, Kevin's
-call**: whether a waiting use should keep such a press from being let go.
+**A press made while a use waits is not kept behind it** (from review; Kevin,
+2026-12-18: "Leave it"). Held, it goes after the use. One the bar lets go - made in a
+lock's last second while the bar stands aside - goes at once, and the use waits behind
+whatever comes of it: the refusal, where the lock refuses it, or its cast and lock,
+where the game takes it. Asked whether a waiting use should keep such a press from
+being let go, he left it. The case put to him: that press is let go so that GearSwap
+sees it, and it costs the use a few seconds of a 45 to 55 second deadline.
 
 **Unverified in a live client** (row 66): all of it.
