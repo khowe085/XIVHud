@@ -1065,6 +1065,21 @@ say `assist has no target yet - //hud assist <target>`. No Windower alias is
 made for it: `//assist` is not XIVHud's, and an alias of your own by that name
 is left alone. The action queue never holds an assist.
 
+While you are engaged the game ignores `/assist`, so there the press does the
+work itself: it reads which monster that player is on, puts your cursor on it
+and sends `/attack <t>`, which moves your fight to it. Nothing is said in chat.
+It only does this for a monster your own party or alliance has claimed, so it
+never starts a new fight because that player looked at the next monster. If
+your cursor is on their monster already, nothing is sent. If you are already
+fighting it and your cursor has only wandered off - onto a party member, say -
+the press just brings your cursor back. If the player is too
+far to see, has nothing targeted, or is on something that is not a live monster
+your side has claimed, the press sends the plain `/assist`, which the game
+ignores while you are engaged. To put your cursor there XIVHud tells your own
+game client what the server would have answered an `/assist` with; nothing
+extra is sent to the server. None of this has been watched in a live client
+yet.
+
 With `//hud queue debug`, `debug.log` keeps a line for each press and what
 pressed it - `assist pressed, hotbar 3:7` for a slot, `assist pressed, a
 gesture or a key` for a pad button or a key bound to it, `assist pressed,

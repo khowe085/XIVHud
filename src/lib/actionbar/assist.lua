@@ -1,0 +1,352 @@
+--[[
+Copyright © 2026, Azureblood2
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+    * Redistributions of source code must retain the above copyright
+      notice, this list of conditions and the following disclaimer.
+    * Redistributions in binary form must reproduce the above copyright
+      notice, this list of conditions and the following disclaimer in the
+      documentation and/or other materials provided with the distribution.
+    * Neither the name of XIVHud nor the
+      names of its contributors may be used to endorse or promote products
+      derived from this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
+ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL Azureblood2 BE LIABLE FOR ANY
+DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+(INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND
+ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+]]
+
+--[[ An `assist` press made while ENGAGED. The game ignores /assist there: a
+     mash of 16 presses in three seconds, engaged and with a target set, left
+     no packet and drew no line of chat (Kevin's log of 2026-12-15, 23:46:35),
+     where an idle press leaves a packet about every 1.2s. One occasion, and
+     what he reports of play. So engaged, the press does the switch itself
+     (Kevin, 2026-12-19: "Read their target, inject it"):
+
+     - The mob the assisted player is on is read off the client: that
+       player's own entry in its mob table, whose `target_index` the server
+       sends with each PC update, and the mob at that index.
+     - The cursor is put on that mob with the packet the server answers an
+       /assist with, 0x058, injected as INCOMING: the client is told, and
+       nothing is sent to the server.
+     - Once the cursor reads as that mob, `/attack <t>` goes, the game's own
+       command, which switches the fight.
+
+     Only a live monster your own party or alliance has claimed is switched
+     to (Kevin: "Only my party's mob"). The assisted player's cursor may be
+     on a mob nobody is fighting, a tank looking at the next one, and
+     attacking it would start that pull, where the game's /assist only ever
+     targets.
+
+     With the cursor on that mob already, nothing is sent (Kevin: "Send
+     nothing"). What is under the cursor is not always what is being fought -
+     a switch the game refused for range leaves the two apart - and the
+     client says nothing of which mob that is, so a press there could only
+     send `/attack <t>` at a mob that may be the one already fought, which
+     nobody has tried and a mash would repeat.
+
+     Nor is `/attack <t>` sent at the mob already fought wherever else the
+     cursor is - on a party member being cured, say. That mob is known by
+     your own packets: the one a melee round of yours last landed on, or that
+     you last asked to engage or switch to, until the fight ends. There the
+     press only brings the cursor back. A mob the game moves the fight to
+     itself, after a kill, is known by the message that says so.
+
+     With no mob to switch to, the press is left to the game's own /assist,
+     as it always was, and so is every press made while not engaged.
+
+     Pure: the client reads, the packet builder and the injection arrive as
+     deps, with `note` for the queue's debug log.
+
+     UNVERIFIED in a live client, all of it: that `target_index` is what the
+     player's cursor is on, that an injected 0x058 moves the cursor while
+     engaged and locked on, and that `/attack <t>` switches the fight. ]]
+
+local ENGAGED = 1
+-- A mob's `spawn_type` for a monster, as Kevin's GearSwap reads it.
+local MONSTER = 16
+local TARGET_PACKET = 0x058
+-- Where a 0x058 holds whose target it sets and the target (0x04 and 0x08),
+-- as the library defines it and the queue reads the server's own.
+local PLAYER_OFFSET, TARGET_OFFSET = 5, 9
+--[[ How long the cursor is given to read as the mob it was set to. An
+     injected packet is the client's within a frame or two, so one that has
+     not moved the cursor by now is taken for one that never will. The
+     figure is the author's: a cursor that came later would get no attack,
+     and every press after it would find the mob under the cursor. ]]
+local CURSOR_SECONDS = 1
+local ATTACK = "input /attack <t>"
+local MELEE_ROUND = 1
+-- An outgoing 0x01A holds its target at 0x04 and its category at 0x0A. Two
+-- categories say which mob you mean to fight, as Windower's packets library
+-- names them: an engage, and a switch of target.
+local ACTION_OUT = 0x01A
+local OUT_TARGET_OFFSET, OUT_CATEGORY_OFFSET = 5, 11
+local FIGHTS = { [2] = true, [15] = true }
+--[[ A raw 0x029 holds its actor at 0x04, whom it is about at 0x08 and its
+     message at 0x18. Three say which mob the game has you fighting: 234,
+     its pick of your next target after a kill, and 4 and 5, its answer to a
+     melee round whose mob is too far or out of sight. Each named the mob
+     Kevin was on in a live client (2026-11-22 and 11-24). ]]
+local MESSAGE_ACTOR_OFFSET, MESSAGE_ABOUT_OFFSET, MESSAGE_OFFSET = 5, 9, 25
+local FIGHT_MESSAGES = { [4] = true, [5] = true, [234] = true }
+
+-- The three parties get_party() answers: your own, and the alliance's two.
+local PARTY_KEYS = {}
+for slot = 0, 5 do
+  PARTY_KEYS[#PARTY_KEYS + 1] = ("p%d"):format(slot)
+  PARTY_KEYS[#PARTY_KEYS + 1] = ("a1%d"):format(slot)
+  PARTY_KEYS[#PARTY_KEYS + 1] = ("a2%d"):format(slot)
+end
+
+local function u32(data, offset)
+  local a, b, c, d = data:byte(offset, offset + 3)
+  return a + b * 256 + c * 65536 + d * 16777216
+end
+
+--[[ A client read, which answers a table or nothing. One that throws names
+     nothing: a press runs under the input handlers' guards, where five
+     errors switch a handler off, and these are reads no live client has
+     been asked for here. ]]
+local function read(ask, ...)
+  if ask == nil then
+    return nil
+  end
+  local answered, value = pcall(ask, ...)
+  return answered and type(value) == "table" and value or nil
+end
+
+-- A player's name as the game writes one: a capital, and the rest small.
+local function as_the_game_writes(name)
+  return name:sub(1, 1):upper() .. name:sub(2):lower()
+end
+
+local function new(deps)
+  local self = {}
+  -- The cursor set and its attack owed: { id, at }.
+  local pending = nil
+  -- The mob you are fighting, by your own packets, or nil where none says.
+  local fighting = nil
+
+  local function note(line)
+    if deps.note ~= nil then
+      deps.note(line)
+    end
+  end
+
+  local function engaged()
+    local player = read(deps.get_player)
+    return player ~= nil and player.status == ENGAGED and player or nil
+  end
+
+  local function cursor()
+    local under = read(deps.get_mob_by_target, "t")
+    return under ~= nil and under.id or nil
+  end
+
+  --- The assisted player's own mob: a target word's, or the one of that name.
+  local function assisted(target)
+    local word = target:match("^<(%w+)>$")
+    if word ~= nil then
+      return read(deps.get_mob_by_target, word:lower())
+    end
+    local written = as_the_game_writes(target)
+    return read(deps.get_mob_by_name, written) or (written ~= target and read(deps.get_mob_by_name, target) or nil)
+  end
+
+  --[[ Whether a claim is yours or a member's of your party or alliance. A
+       member is known by the mob the client holds for them, as the target
+       bar reads a claim, so one outside the zone counts for nothing, and a
+       party that cannot be read counts nobody but you. ]]
+  local function ours(claim, you)
+    if claim == you.id then
+      return true
+    end
+    local party = read(deps.get_party)
+    for _, key in ipairs(party ~= nil and PARTY_KEYS or {}) do
+      local member = party[key]
+      if type(member) == "table" and type(member.mob) == "table" and member.mob.id == claim then
+        return true
+      end
+    end
+    return false
+  end
+
+  --- The mob to switch to: the live monster the assisted player is on, where
+  --- your side has claimed it. Nil and why, where there is none.
+  local function their_mob(target, you)
+    local player = assisted(target)
+    if player == nil then
+      return nil, target .. " is not in range"
+    end
+    -- The client keeps a target for players alone.
+    if player.is_npc == true then
+      return nil, target .. " is no player"
+    end
+    local index = player.target_index
+    if type(index) ~= "number" or index <= 0 then
+      return nil, target .. " has no target"
+    end
+    local mob = read(deps.get_mob_by_index, index)
+    if mob == nil or type(mob.id) ~= "number" then
+      return nil, target .. "'s target is not in range"
+    end
+    if mob.spawn_type ~= MONSTER then
+      return nil, target .. "'s target is no monster"
+    end
+    if mob.hpp == 0 then
+      return nil, target .. "'s target is dead"
+    end
+    if mob.valid_target == false then
+      return nil, target .. "'s target cannot be targeted"
+    end
+    local claim = mob.claim_id
+    if type(claim) ~= "number" or claim == 0 then
+      return nil, target .. "'s target is unclaimed"
+    end
+    if not ours(claim, you) then
+      return nil, target .. "'s target is not your party's"
+    end
+    return mob
+  end
+
+  --[[ Puts the cursor on a mob. A field the library did not know would
+       silently be a zero, which is a packet that clears the cursor: only one
+       seen to carry both ids where the game's own does is injected. ]]
+  local function set_cursor(you, mob)
+    local built, raw = pcall(deps.target_packet, you.id, mob.id, you.index)
+    if not built or type(raw) ~= "string" or #raw < TARGET_OFFSET + 3 then
+      return false
+    end
+    if u32(raw, PLAYER_OFFSET) ~= you.id or u32(raw, TARGET_OFFSET) ~= mob.id then
+      return false
+    end
+    return (pcall(deps.inject_incoming, TARGET_PACKET, raw))
+  end
+
+  --[[ An assist press at that target. Answers whether it was dealt with
+       here: false leaves the press to the game's own /assist. ]]
+  function self.press(target)
+    if deps.target_packet == nil or deps.inject_incoming == nil or type(target) ~= "string" then
+      return false
+    end
+    local you = engaged()
+    if you == nil then
+      return false
+    end
+    local mob, why = their_mob(target, you)
+    if mob == nil then
+      note(("assist while engaged: %s, sent as it is"):format(why))
+      return false
+    end
+    local id = mob.id
+    if pending ~= nil and pending.id == id then
+      note(("assist while engaged: %d again, nothing sent"):format(id))
+      return true
+    end
+    if cursor() == id then
+      pending = nil
+      note(("assist while engaged: %d is under <t>, nothing sent"):format(id))
+      return true
+    end
+    if not set_cursor(you, mob) then
+      note(("assist while engaged: no target packet for %d, sent as it is"):format(id))
+      return false
+    end
+    -- The cursor had only wandered off the mob being fought: it is back, and
+    -- an attack there is the one thing not to send.
+    if fighting == id then
+      pending = nil
+      note(("assist while engaged: <t> set to %d, the mob already fought"):format(id))
+      return true
+    end
+    pending = { id = id, at = deps.now() }
+    note(("assist while engaged: <t> set to %d"):format(id))
+    return true
+  end
+
+  --[[ The mob you are fighting is kept from here on: the cursor cannot say,
+       being free to rest on a party member, and the client reports nothing
+       else of it. A parsed 0x028: a melee round of yours names the mob it
+       lands on. ]]
+  function self.on_action(act)
+    if type(act) ~= "table" or act.category ~= MELEE_ROUND or type(act.targets) ~= "table" then
+      return
+    end
+    local first, you = act.targets[1], read(deps.get_player)
+    if you ~= nil and act.actor_id == you.id and type(first) == "table" and type(first.id) == "number" then
+      fighting = first.id
+    end
+  end
+
+  --- A raw outgoing packet: an engage or a switch of your own names the mob
+  --- you mean to fight, before any swing lands on it.
+  function self.on_outgoing(id, data)
+    if id ~= ACTION_OUT or type(data) ~= "string" or #data < OUT_CATEGORY_OFFSET + 1 then
+      return
+    end
+    local low, high = data:byte(OUT_CATEGORY_OFFSET, OUT_CATEGORY_OFFSET + 1)
+    if FIGHTS[low + high * 256] then
+      fighting = u32(data, OUT_TARGET_OFFSET)
+    end
+  end
+
+  --- A raw 0x029: the game's own word for the mob it has you fighting.
+  function self.on_message(data)
+    if type(data) ~= "string" or #data < MESSAGE_OFFSET + 1 then
+      return
+    end
+    local low, high = data:byte(MESSAGE_OFFSET, MESSAGE_OFFSET + 1)
+    -- The number's top bit is a flag, as the queue reads it.
+    local you = FIGHT_MESSAGES[(low + high * 256) % 32768] and read(deps.get_player) or nil
+    if you ~= nil and u32(data, MESSAGE_ACTOR_OFFSET) == you.id then
+      fighting = u32(data, MESSAGE_ABOUT_OFFSET)
+    end
+  end
+
+  --- A change of your status: the mob is forgotten once the fight is over.
+  function self.on_status(status)
+    if status ~= ENGAGED then
+      fighting = nil
+    end
+  end
+
+  --- Once per frame: the attack a set cursor is owed, once it reads as set.
+  function self.tick()
+    if pending == nil then
+      return
+    end
+    local id, waited = pending.id, deps.now() - pending.at
+    -- Idle, /attack <t> would start a fight rather than switch one.
+    if engaged() == nil then
+      pending = nil
+      note(("assist: no longer engaged, %d left"):format(id))
+    elseif cursor() == id then
+      pending = nil
+      -- The fight may have come to that mob while the cursor was on its way.
+      if fighting == id then
+        note(("assist: %d is the mob already fought, no /attack <t>"):format(id))
+      else
+        deps.send_command(ATTACK)
+        note(("assist: /attack <t> at %d after %.2fs"):format(id, waited))
+      end
+    elseif waited >= CURSOR_SECONDS then
+      pending = nil
+      note(("assist: <t> never came to %d"):format(id))
+    end
+  end
+
+  return self
+end
+
+return new

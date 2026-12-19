@@ -7133,6 +7133,13 @@ describe("the action queue", function()
           queue.on_target(target_packet(ME, MOB))
           assert.are.same({ "queue 100.00: server target " .. MOB }, env.log)
         end)
+        -- An addon's own injection is no word of the server's: the entry point
+        -- says which packets were injected.
+        it("is said as injected where an addon injected it", function()
+          local queue, env = world({ mode = "debug" })
+          queue.on_target(target_packet(ME, MOB), true)
+          assert.are.same({ "queue 100.00: injected target " .. MOB }, env.log)
+        end)
 
         it("is said with whose it is where that is not known to be yours", function()
           local queue, env = world({ mode = "debug" })

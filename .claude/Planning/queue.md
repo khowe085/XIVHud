@@ -752,6 +752,7 @@ start bracket the true lock. Every line is in `debug.log`.
 | 64 | With the queue in `debug`: (a) press a `<t>` nuke slot, and OK a `<stnpc>` one, in the second or two after its mob dies; (b) press one more than three seconds after, the corpse still targeted; (c) cast one at a mob the party kills before the cast begins; (d) press a Raise slot at a player who has just fallen | (a) `swallowed <name>, the target died (<id> fell <n>s ago)`, no `out spell`, and the next press going at once. (b) `out spell`, no `the target died` line, and `no answer to the last send, a spell at <id>` when its cast time and 0.8s have run - or a `start spell` or a `refused`, if the game answers one after all. (c) `out spell`, `fell <id>`, `the target died, no answer to come`, and what was held behind it released there. (d) `out spell` and its `start`, as ever | A spell at a monster that has died (2026-12-11). That a spell pressed at a monster's corpse is not sent, that one already gone stops holding the bar at the death, that a death more than three seconds old ends no wait, and that a Raise is untouched. Whether the game ever answers such a spell - four of four drew nothing - is what (b) would show, and how often a spell is pressed at a corpse that old, which is what the three-second bound on the wait gives up. First run on the build (`da21bbb`, 2026-12-12, DRK in Apollyon, 584 spell starts): none of (a) to (d) came up. No spell was pressed or OK'd at a monster inside three seconds of its `fell` line, and none was sent at one that died before it started; the nine `the target died` swallows and the one `the target died, no answer to come` were all weaponskills. `no answer to the last send, a spell at <id>` was written twice, each at a monster still alive: a Bio II that chat shows refused for range, with no refusal line in the log (02:10:18, after 2.30s), and an Absorb-ACC sent as a Sleep landed (04:09:32, after 2.01s). Second run (`2f4540d`, 2026-12-12, DRK, 418 spell starts): (c) seen once, with nothing held behind it. A held Absorb-STR was released at a lock's end and left at 23:53:34; `fell 16933415` came 0.04s later and `the target died, no answer to come` 0.02s after that, and nothing answered the spell, the fifth of five. The next Absorb-STR left 2.01s after the first, at the mob auto-target had picked, and cast. (a), (b) and (d) did not come up: no spell was pressed or OK'd at a monster inside three seconds of its `fell` line, the two `the target died` swallows being Origin's. `no answer to the last send, a spell at <id>` once, the Absorb-TP sent under a stun (23:45:18, after 2.00s; row 40). The day after (2026-12-13, DRK, 107 spell starts): none of (a) to (d) came up. The one `the target died` swallow was Origin's (row 44), and the one `no answer to the last send, a spell at <id>` a Drain II at a monster still alive, sent 0.06s after the game refused its first send (message 233, "You are ineligible to attack that target.", 12:26:23), which held the bar 3.80s. **(a) seen three times** over 2026-12-13 to 12-18 on `2f4540d`: an Absorb-TP pressed at `<t>` 1.39s after its mob fell (12-13 16:28:17), and at a cursor's OK a Silence 1.02s after (12-16 00:50:07) and a Fire V 1.92s after, which the tier walk had first settled on Fire IV (12-16 22:38:52): each `swallowed <name>, the target died (<id> fell <n>s ago)` and nothing sent. **(c) seven more times**, six of GearSwap's own spells and a Drain II the bar let go: `fell` 0.01 to 0.40s after the spell left, or 0.35s before it, the wait ended at `the target died, no answer to come`, and nothing answered any of them, twelve of twelve now. Nothing was held behind one. (b) and (d) did not come up |
 | 65 | With the queue in `debug`: (a) use an enchanted ring (an Echad, a Caliber or a Facility Ring) or a Wh. Rarab Cap +1, from the bar or from the game's menu, and mash a bar spell or weaponskill through its use and the 2.7s after; (b) use an item that is used up (Echo Drops, a Silent Oil) and do the same; (c) with a spell or weaponskill held in a ring's lock, have a macro or GearSwap use a job ability inside it | (a) `standing aside for item`, `finish item, lock 2.70s`, `hold` lines and no `not held: ..., standing aside` to the lock's end, `release` 2.70s after the finish, `out` at about +2.72 and a `start`, with no `refused, message 17` or `90`. (b) `finish item, lock 1.00s` and, standing aside, the press let go inside that second, as before. (c) `finish ability, lock 0.50s` in the ring's lock's place and the held press released half a second on: whether a `start` follows it or a `refused` | The use of a piece of gear locks as a spell does, and that lock is never stood aside in (2026-12-13). That the items resource marks those pieces with `slots` and a consumable without, which is all the rule reads; that no press is let go inside the lock; and that the spell's 2.7s is long enough: before the change the game refused a send 2.25s after a ring's finish and took one 2.80s after. A macro's spell or ability 2.3 to 2.7s after a ring's use would narrow that bracket, since a bar press is held there and never tests it. (c) is the rule that a newer finish replaces a lock, met by a ring's: should the game take an ability inside a ring's lock while still refusing a spell or a weaponskill there, the release that ability frees is refused, and no log shows either way (from review). No sample over 2026-12-13 to 12-18: every load in that log is `2f4540d` (`queue.lua 86077 bytes`), the build before this one |
 | 66 | With the queue in `debug`: (a) press `warp` with a Warp Ring to equip, and cast a spell so that it finishes a second or two before the warm-up ends; (b) the same with a bar press made in that spell's lock; (c) the same under GearSwap's automatic modes; (d) `//hud queue off` and (a) again | (a) `<ring>'s use waits: lock <n>s` as the count reaches its end and no chat line, then `<ring>'s use goes after <n>s`, `out item` with no `standing aside for item`, `start item` and the zone. (b) the bar press held, and released only after the ring's `finish item, lock 2.70s`. (c) the same, or `warp abandoned - <ring> never found the bar free` 45s after the press. (d) nothing in `debug.log`, which the queue writes only while it is on, and the game's "Unable to use item." in chat, as before | A warmed-up piece's use waits for the bar (2026-12-18). That the use goes on the frame the lock clears and is taken, with the piece still on; that a press held behind it still goes; and under (c) whether the bar ever reads free with GearSwap sending a hair ahead of each lock's end, which is what the give-up is for |
+| 67 | With the queue in `debug` and `//hud assist <name>` naming a party member who is fighting: (a) engaged on another mob and locked on, press assist once; (b) mash it once you are on their mob; (c) press it while they have their cursor on a mob nobody has claimed, and on one another party is fighting; (d) press it while they have nothing targeted, and while they are too far to see; (e) press it while idle; (f) fighting the same mob as they are, target a party member and press it | (a) `assist while engaged: <t> set to <id>`, an `injected target <id>` line if the addon hears its own packet, `assist: /attack <t> at <id> after <n>s`, then `out switch target <id>` and a `swing at <id>`: the cursor and the fight are both on their mob. (b) `<id> is under <t>, nothing sent` for each press, and no packet leaves. (c) `assist while engaged: <name>'s target is unclaimed, sent as it is`, or `is not your party's`: the cursor stays where it was and nothing is attacked. (d) `<name> has no target, sent as it is`, or `is not in range`, and nothing happens. (e) `out assist <id>` as before, and no `assist while engaged` line. (f) `assist while engaged: <t> set to <id>, the mob already fought`: the cursor comes back to the mob, no `out switch target` leaves and the fight goes on |
 
 ## The finish backstop, bounded (Kevin, 2026-11-06)
 
@@ -3613,3 +3614,101 @@ being let go, he left it. The case put to him: that press is let go so that Gear
 sees it, and it costs the use a few seconds of a 45 to 55 second deadline.
 
 **Unverified in a live client** (row 66): all of it.
+
+## An assist press while engaged (Kevin, 2026-12-19)
+
+"If I'm engaged and on a different target than the assist target, hud assist should
+switch me to that target."
+
+**What the logs had** (`debug.log` of 2026-12-12 to 12-18, all of it on `2f4540d`). 895
+assist presses, 22 of them with the client's last status 1:
+- 16 were one mash, 2026-12-15 23:46:35 to 23:46:38, engaged and with the target set half
+  a minute before. No `out assist` left, and the chat log has no line for any of them.
+  Idle, a mash leaves a packet about every 1.2s (row 52).
+- 2 were pressed with no target set, and sent nothing by design.
+- 4 were a mash that ran into the fight's end: a `status 0`, and an `out assist` 0.49s
+  after it.
+
+So that the game ignores /assist while engaged rests on the one mash, and on what Kevin
+reports of play. He was told "18 presses" when the ways to switch were put to him, which
+counted the two with no target set: 16 is the figure.
+
+67 `out switch target` packets left in the same log, none of them this addon's. 28 were
+at a mob other than the last one swung at, 6 at that same mob, and for 33 no swing had
+been logged since he last engaged. A `server target` naming the mob followed 28 of the 67
+within 4s. After each of the 6 at the mob already fought the fight went on - the next
+swing 0.73 to 2.66s later, where one was logged - and the chat log has no line for them.
+What sent those six is not known, so they say nothing certain of `/attack <t>`.
+
+All 1,767 `server target` lines named him as the player whose target was set: none says
+` for ` another.
+
+**What was asked, in order.**
+1. Three ways to make the switch: disengage, /assist and attack again (game commands
+   only, and about two seconds out of the fight); read the assisted player's target off
+   the client and inject the packet that sets the cursor; or unlock, /assist and switch,
+   which rests on /assist working while engaged and unlocked, which nobody has tried.
+   "Read their target, inject it".
+2. What a press should do where that read gives nothing: "Switch anyway". Under the way
+   he chose there is then no mob to put the cursor on, so this could not be built; the
+   press there is the game's /assist, as it was. The first build applied the answer to
+   a press made with the cursor already on their mob, and sent `/attack <t>` there. A
+   review found that reading was the author's, and the two questions below were asked.
+3. With the cursor already on their mob: "Send nothing".
+4. Which mobs to switch to, their cursor possibly being on one nobody is fighting: "Only
+   my party's mob" - one his own party or alliance has claimed.
+
+**What was built** (`lib/actionbar/assist`, which the action service asks at every
+assist press and ticks once a frame; CLAUDE.md's Assist section has the detail):
+- Engaged, the assisted player's entry in the client's mob table is read - by name, or
+  a target word's own mob - and then the mob at its `target_index`, which must be a live
+  monster that he or a member of his party or alliance has claimed.
+- With the cursor elsewhere, an incoming `0x058` naming that mob is injected, and
+  `/attack <t>` goes on the frame the cursor reads as that mob, within a second.
+- With the cursor on that mob already, nothing is sent, and one injection is made while
+  the cursor is on its way, however the press is mashed.
+- `/attack <t>` is never sent at the mob already fought (from the second review). The
+  cursor may be elsewhere while the fight is on that very mob - on a party member being
+  cured - and the press would have put it back and attacked, the one command "Send
+  nothing" was chosen to avoid. So the module keeps the mob your last melee round landed
+  on (`0x028` category 1), or that you last asked to engage or switch to (outgoing
+  `0x01A` categories 2 and 15), until your status is no longer engaged, and there the
+  press only brings the cursor back.
+- With no mob to switch to, and while not engaged, the press is the game's /assist as it
+  was.
+- The queue's debug line for a `0x058` says `injected target` where the entry point says
+  the packet was injected.
+
+**What it rests on, none of it seen in a client:**
+- `target_index` on a player's mob entry being what that player's cursor is on. The
+  Windower wiki lists the field as "only valid for PCs" and says no more. The packets
+  library's `0x00D` PC update has a `Target Index`, and its outgoing `0x015` has one too,
+  so the server is told each player's target and passes it on. How stale it can be is not
+  known.
+- A mob's `claim_id` being the id of the party member who claimed it, as the target bar
+  already reads it for its colours.
+- An injected incoming `0x058` moving the cursor while engaged and locked on. The
+  server's own does: one came with 118 of 120 auto-targets (row 47).
+- `/attack <t>` switching the fight while engaged.
+- Your own swings and your engage and switch packets naming the mob being fought. A mob
+  the game moves the fight to itself, after a kill, is taken from its own messages (from
+  the third review): `0x029` message 234 and messages 4 and 5, each with you as its
+  actor, which named the mob he was on in the runs of 2026-11-22 and 11-24 (row 47). An
+  attack owed to a cursor on its way is dropped where the fight has come to that mob
+  meanwhile.
+- The second the cursor is given to arrive, which is the author's figure. A cursor that
+  came later would get no attack, and every press after it would find the mob under the
+  cursor and send nothing.
+
+The packet itself is the library's: `fields.incoming[0x058]`, "Assist Response", is
+`Player` at 0x04, `Target` at 0x08 and `Player Index` at 0x0C, and `packets.inject` only
+builds it and calls `windower.packets.inject_incoming`, as the entry point does. The
+module still checks that the built bytes carry both ids before it injects them.
+
+**Open, Kevin's call:** with no mob to switch to the press is still a dead one while
+engaged, the game ignoring the /assist it falls back to. A line of chat saying so was
+the option he did not pick when asked the second question, and the first way he was
+offered - disengage, /assist and attack again - would switch there, needing no read of
+theirs.
+
+**Unverified in a live client** (row 67): all of it.

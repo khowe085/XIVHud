@@ -26,6 +26,12 @@
        - `packets.parse` likewise returns a marker table, not a decoded
          packet: what the pre-parse is asserted on is WHICH ids reach WHICH
          parser, never the decode itself (partylist_packets_spec owns that).
+       - `packets.new` and `packets.build` hand back what they were asked for
+         and a marker string. The real ones fill a packet's fields in by label
+         and pack them, and a label the library does not know is silently a
+         zero. The labels 0x058 takes are the library's own, which nothing
+         here can check, so lib/actionbar/assist checks the built bytes
+         before it injects them.
        - `io` is in memory. The addon traces every load step to load.log, and
          a spec must not put that on disk. A handle's `seek` answers "end"
          alone, with the size the file would have; a real one answers every
@@ -82,6 +88,15 @@ local function build_stubs(boot, options)
           error("cannot parse " .. tostring(data))
         end
         return boot.parse_answer or { packet = data }
+      end,
+      -- A packet here is only what it was asked for, and `build` a marker.
+      new = function(direction, id, values)
+        local packet = { direction = direction, id = id, values = values }
+        boot.packets_made[#boot.packets_made + 1] = packet
+        return packet
+      end,
+      build = function(packet)
+        return ("built %s 0x%03X"):format(packet.direction, packet.id)
       end,
     },
     extdata = {
@@ -265,6 +280,9 @@ local function build_windower(boot)
         end
         return boot.last_incoming[id], 12345
       end,
+      inject_incoming = function(id, payload)
+        boot.injections[#boot.injections + 1] = { id = id, payload = payload }
+      end,
     },
     --[[ The five reads the player service caches are counted, because how many
          of them reach the client is exactly what that service is for and is
@@ -282,6 +300,13 @@ local function build_windower(boot)
       get_mob_by_id = function(id)
         boot.client_calls.mob = boot.client_calls.mob + 1
         return boot.mobs_by_id[id]
+      end,
+      -- Uncounted: only an assist press made while engaged asks either.
+      get_mob_by_name = function(name)
+        return boot.mobs_by_name[name]
+      end,
+      get_mob_by_index = function(index)
+        return boot.mobs_by_index[index]
       end,
       get_mob_array = function()
         return boot.mobs
@@ -501,6 +526,12 @@ function M.boot(options)
     item_reads = {},
     -- Every windower.ffxi.get_item call: bag, slot, count.
     item_moves = {},
+    -- What windower.ffxi.get_mob_by_name and get_mob_by_index answer with.
+    mobs_by_name = {},
+    mobs_by_index = {},
+    -- Every packets.new call, and every windower.packets.inject_incoming.
+    packets_made = {},
+    injections = {},
     items = {},
     last_incoming_raises = false,
     player = { name = "Tester", vitals = { hp = 1000, hpp = 100, mp = 500, mpp = 100, tp = 0 } },

@@ -85,6 +85,12 @@ local function world(opts)
     ipc = {},
     equips = {},
     pulls = {},
+    -- The client's mobs by name and by index, and every packet injected:
+    -- what an assist press reads and does while engaged.
+    by_name = {},
+    by_index = {},
+    party = {},
+    injected = {},
     now = 0,
     time = 1000000,
     suppressed = false,
@@ -154,6 +160,32 @@ local function world(opts)
     get_mob_by_id = function(id)
       return env.mobs ~= nil and env.mobs[id] or nil
     end,
+    -- An assist press made while engaged: off unless a test asks, so that
+    -- every other press here is the one it always was.
+    get_mob_by_name = opts.assist and function(name)
+      return env.by_name[name]
+    end or nil,
+    get_mob_by_index = opts.assist and function(index)
+      return env.by_index[index]
+    end or nil,
+    get_party = opts.assist and function()
+      return env.party
+    end or nil,
+    -- A raw 0x058: whose target it sets at 0x04 and the target at 0x08.
+    target_packet = opts.assist and function(player, target)
+      local function u32(value)
+        return string.char(
+          value % 256,
+          math.floor(value / 256) % 256,
+          math.floor(value / 65536) % 256,
+          math.floor(value / 16777216)
+        )
+      end
+      return string.rep("\0", 4) .. u32(player) .. u32(target) .. string.rep("\0", 4)
+    end or nil,
+    inject_incoming = opts.assist and function(id, raw)
+      env.injected[#env.injected + 1] = { id = id, raw = raw }
+    end or nil,
     get_items = function(bag)
       return env.items[bag]
     end,
@@ -833,6 +865,169 @@ describe("the action service", function()
         service.fire({ type = "assist" }, { from = "hotbar 3:7" })
         service.assist("Bob")
         assert.are.same({}, env.debug_log)
+      end)
+    end)
+
+    --[[ Engaged, the game ignores /assist, so the press does the switch itself
+         (lib/actionbar/assist, whose own spec has the rules). The wiring alone
+         is under test here: what a press, the typed verb and the tick reach. ]]
+    describe("while engaged", function()
+      local MOB = 17000001
+
+      -- A live monster Bob, of your party, has claimed.
+      local function monster(id, index)
+        local mob = { id = id, index = index, is_npc = true, spawn_type = 16, hpp = 80, valid_target = true }
+        mob.claim_id = 1001
+        return mob
+      end
+
+      local function engaged()
+        local service, env = world({ assist = true })
+        env.config.queue = "debug"
+        env.player.index = 55
+        env.party = { p1 = { name = "Bob", mob = { id = 1001 } } }
+        env.by_name.Bob = { id = 1001, is_npc = false, target_index = 300 }
+        env.by_index[300] = monster(MOB, 300)
+        service.assist("Bob")
+        env.debug_log = {}
+        return service, env
+      end
+
+      it("sets the cursor on the assisted player's mob in place of the /assist", function()
+        local service, env = engaged()
+        service.fire(SLOT, {})
+        assert.are.same({}, env.commands)
+        assert.are.equal(1, #env.injected)
+        assert.are.equal(0x058, env.injected[1].id)
+      end)
+
+      it("attacks on the tick that finds the cursor there", function()
+        local service, env = engaged()
+        service.fire(SLOT, {})
+        service.tick()
+        assert.are.same({}, env.commands)
+        env.target = { id = MOB }
+        service.tick()
+        assert.are.same({ "input /attack <t>" }, env.commands)
+      end)
+
+      it("does the same for the typed verb", function()
+        local service, env = engaged()
+        assert.is_nil(service.builtin("assist"))
+        assert.are.equal(1, #env.injected)
+        assert.are.same({}, env.commands)
+      end)
+
+      it("reads whoever the verb last named", function()
+        local service, env = engaged()
+        env.by_name.Amy = { id = 1002, is_npc = false, target_index = 301 }
+        env.by_index[301] = monster(MOB + 1, 301)
+        service.assist("Amy")
+        env.debug_log = {}
+        service.fire(SLOT, {})
+        assert.are.same({
+          "queue 0.00: assist pressed",
+          "queue 0.00: assist while engaged: <t> set to " .. (MOB + 1),
+        }, env.debug_log)
+      end)
+
+      it("sends the /assist as it was where the player's mob cannot be read", function()
+        local service, env = engaged()
+        env.by_name = {}
+        service.fire(SLOT, {})
+        assert.are.same({ "input /assist Bob" }, env.commands)
+        assert.are.same({}, env.injected)
+      end)
+
+      -- The mob you are fighting is known by your own packets, which the
+      -- service passes on: a press there brings the cursor back and no more.
+      it("tells it of your swings, so that the mob already fought is never attacked", function()
+        local service, env = engaged()
+        service.on_chunk(0x028, "raw", { actor_id = 777, category = 1, targets = { { id = MOB } } })
+        service.fire(SLOT, {})
+        assert.are.equal(1, #env.injected)
+        env.target = { id = MOB }
+        service.tick()
+        assert.are.same({}, env.commands)
+      end)
+
+      it("tells it of the mob you asked to engage", function()
+        local service, env = engaged()
+        -- A raw outgoing 0x01A: an engage, category 2 at 0x0A, of MOB at 0x04.
+        local engage = string.rep("\0", 4)
+          .. string.char(0x41, 0x66, 0x03, 0x01)
+          .. string.rep("\0", 2)
+          .. string.char(2, 0)
+          .. string.rep("\0", 4)
+        service.on_outgoing(0x01A, engage)
+        service.fire(SLOT, {})
+        env.target = { id = MOB }
+        service.tick()
+        assert.are.same({}, env.commands)
+      end)
+
+      it("tells it when the fight ends", function()
+        local service, env = engaged()
+        service.on_chunk(0x028, "raw", { actor_id = 777, category = 1, targets = { { id = MOB } } })
+        service.on_status(0)
+        service.on_status(1)
+        service.fire(SLOT, {})
+        env.target = { id = MOB }
+        service.tick()
+        assert.are.same({ "input /attack <t>" }, env.commands)
+      end)
+
+      it("tells it of the mob the game auto-targets you to", function()
+        local service, env = engaged()
+        -- A raw 0x029: you at 0x04, MOB at 0x08 and message 234 at 0x18.
+        local auto_target = string.rep("\0", 4)
+          .. string.char(0x09, 0x03, 0, 0)
+          .. string.char(0x41, 0x66, 0x03, 0x01)
+          .. string.rep("\0", 12)
+          .. string.char(234, 0, 0, 0)
+        service.on_chunk(0x029, auto_target, nil)
+        service.fire(SLOT, {})
+        assert.are.equal(1, #env.injected)
+        env.target = { id = MOB }
+        service.tick()
+        assert.are.same({}, env.commands)
+      end)
+
+      -- Only an assist is the module's: with a target set and its mob in
+      -- reach, any other press goes as it always did.
+      it("leaves every other press as it was", function()
+        local service, env = engaged()
+        service.fire({ type = "ma", action = "Cure", target = "me" }, {})
+        assert.are.same({ 'input /ma "Cure" <me>' }, env.commands)
+        service.builtin("draw")
+        service.builtin("draw")
+        assert.are.same({ 'input /ma "Cure" <me>', "input /attack off" }, env.commands)
+        assert.are.same({}, env.injected)
+      end)
+
+      it("reads the party for whose claim the mob is", function()
+        local service, env = engaged()
+        env.party = {}
+        service.fire(SLOT, {})
+        assert.are.same({ "input /assist Bob" }, env.commands, "nobody of yours has claimed it")
+        assert.are.same({}, env.injected)
+      end)
+
+      it("sends the /assist as it was while idle", function()
+        local service, env = engaged()
+        env.player.status = 0
+        service.fire(SLOT, {})
+        assert.are.same({ "input /assist Bob" }, env.commands)
+        assert.are.same({}, env.injected)
+      end)
+
+      it("says what it did in the queue's debug log", function()
+        local service, env = engaged()
+        service.fire(SLOT, { from = "hotbar 3:7" })
+        assert.are.same({
+          "queue 0.00: assist pressed, hotbar 3:7",
+          "queue 0.00: assist while engaged: <t> set to " .. MOB,
+        }, env.debug_log)
       end)
     end)
   end)
@@ -2187,6 +2382,12 @@ describe("the action service", function()
       -- A raw 0x058: nobody the client knows at 0x04, and the target, 513, at 0x08.
       service.on_chunk(0x058, string.rep("\0", 8) .. string.char(1, 2, 0, 0) .. string.rep("\0", 4), nil)
       assert.is_not_nil(logged(env):find("server target 513", 1, true))
+    end)
+    it("tells the queue which target packets were injected, as the entry point says", function()
+      local service, env = queued("debug")
+      service.on_chunk(0x058, string.rep("\0", 8) .. string.char(1, 2, 0, 0) .. string.rep("\0", 4), nil, true)
+      assert.is_not_nil(logged(env):find("injected target 513", 1, true), logged(env))
+      assert.is_nil(logged(env):find("server target", 1, true))
     end)
 
     it("copes with no log, as a spec's ctx has none", function()

@@ -1366,9 +1366,12 @@ local function new(deps)
   --[[ A raw 0x058, the server setting a target: what an auto-target sends
        beside its message, by those who have read it (Shiva.Thorny, FFXIAH).
        Debug's alone, and nothing acts on it. Whose it is follows the target
-       where that is not known to be yours. UNVERIFIED in a live client: when
-       the game sends one. ]]
-  function self.on_target(data)
+       where that is not known to be yours. One an addon injected is said as
+       injected, on the entry point's word: an assist press made while
+       engaged injects its own (lib/actionbar/assist), and a line calling
+       that the server's would be false. UNVERIFIED in a live client: when
+       the game sends one, and that an addon hears its own injection. ]]
+  function self.on_target(data, injected)
     if self.mode() ~= "debug" or type(data) ~= "string" or #data < SET_TARGET_OFFSET + 3 then
       return
     end
@@ -1376,7 +1379,8 @@ local function new(deps)
     local whose = u32(data, SET_FOR_OFFSET)
     local player = deps.get_player()
     local yours = player ~= nil and whose == player.id
-    note(("server target %d%s"):format(u32(data, SET_TARGET_OFFSET), yours and "" or " for " .. whose))
+    local from = injected and "injected" or "server"
+    note(("%s target %d%s"):format(from, u32(data, SET_TARGET_OFFSET), yours and "" or " for " .. whose))
   end
 
   --[[ A bar's press, with the command it resolved to. Answers whether it was

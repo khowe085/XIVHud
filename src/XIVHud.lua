@@ -928,6 +928,26 @@ local action_service = step("building the action service", function()
     time = os.time,
     get_player = read_player,
     get_mob_by_target = read_mob_by_target,
+    --[[ An assist press made while engaged (lib/actionbar/assist): who the
+         assisted player is on, read raw - at such a press, never per frame -
+         and the packet that puts the cursor there, the library's to build and
+         the service's to check before it is injected. Injected as INCOMING:
+         the client is told, and nothing is sent to the server. The party is
+         read for whose claim that mob is. ]]
+    get_mob_by_name = function(name)
+      return windower.ffxi.get_mob_by_name(name)
+    end,
+    get_mob_by_index = function(index)
+      return windower.ffxi.get_mob_by_index(index)
+    end,
+    get_party = read_party,
+    target_packet = libraries_error == nil and function(player, target, index)
+      local fields = { Player = player, Target = target, ["Player Index"] = index }
+      return packets.build(packets.new("incoming", 0x058, fields))
+    end or nil,
+    inject_incoming = function(id, payload)
+      windower.packets.inject_incoming(id, payload)
+    end,
     get_items = get_items,
     get_spells = get_spells,
     get_abilities = get_abilities,
@@ -1801,7 +1821,7 @@ if not safe_mode and not libraries_error then
     or { [CHAR_UPDATE_CHUNK] = true }
   windower.register_event(
     "incoming chunk",
-    guard.wrap("incoming chunk", function(id, original)
+    guard.wrap("incoming chunk", function(id, original, _modified, injected)
       local parsed = nil
       if id == ACTION_CHUNK then
         parsed = parse_action(original)
@@ -1821,7 +1841,7 @@ if not safe_mode and not libraries_error then
       end
       -- The service first, with the same parse: the skillchain engine and
       -- roulette read from here and nowhere else.
-      action_service.on_chunk(id, original, parsed)
+      action_service.on_chunk(id, original, parsed, injected == true)
       core.dispatch("chunk", id, original, parsed)
     end)
   )

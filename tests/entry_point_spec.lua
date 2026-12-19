@@ -950,6 +950,52 @@ describe("entry point", function()
       assert.is_nil(boot.ctxs.crossbar.get_item)
       assert.is_nil(boot.ctxs.hotbar.get_item)
     end)
+    --[[ An assist press made while engaged reads who the assisted player is
+         on and puts the cursor there (lib/actionbar/assist). Both reads are
+         raw - asked at such a press, never per frame - and the packet is the
+         library's to build and the service's to check before it is injected. ]]
+    it("reads a mob by name and by index raw, for an assist made while engaged", function()
+      boot.mobs_by_name.Zaon = { id = 1001 }
+      boot.mobs_by_index[300] = { id = 17000001 }
+      local before = boot.client_calls.mob
+      assert.are.equal(boot.mobs_by_name.Zaon, boot.service_deps.get_mob_by_name("Zaon"))
+      assert.are.equal(boot.mobs_by_index[300], boot.service_deps.get_mob_by_index(300))
+      assert.are.equal(before, boot.client_calls.mob, "neither is one of the player service's reads")
+      assert.is_nil(boot.ctxs.crossbar.get_mob_by_name)
+      assert.is_nil(boot.ctxs.crossbar.get_mob_by_index)
+    end)
+
+    it("reads the party through the player service, for whose claim a mob is", function()
+      assert.is_function(boot.service_deps.get_party)
+      assert.are.equal(boot.ctxs.partylist.get_party, boot.service_deps.get_party)
+    end)
+
+    it("has the library build the packet that sets a target, as an incoming 0x058", function()
+      assert.are.equal("built incoming 0x058", boot.service_deps.target_packet(777, 17000001, 55))
+      local made = boot.packets_made[#boot.packets_made]
+      assert.are.equal("incoming", made.direction)
+      assert.are.equal(0x058, made.id)
+      assert.are.same({ Player = 777, Target = 17000001, ["Player Index"] = 55 }, made.values)
+    end)
+
+    it("injects a packet as incoming, which sends the server nothing", function()
+      boot.service_deps.inject_incoming(0x058, "raw packet")
+      assert.are.same({ { id = 0x058, payload = "raw packet" } }, boot.injections)
+    end)
+
+    it("hands the service no packet builder when the libraries failed", function()
+      local without = harness.boot({ require_fails = { packets = "no packets library" } })
+      assert.is_nil(without.service_deps.target_packet)
+    end)
+
+    it("tells the service which chunks were injected", function()
+      boot.fire("incoming chunk", 0x058, "raw", "raw", true, false)
+      local call = boot.service_calls[#boot.service_calls]
+      assert.are.equal("on_chunk", call.name)
+      assert.is_true(call[4])
+      boot.fire("incoming chunk", 0x058, "raw", "raw", false, false)
+      assert.is_false(boot.service_calls[#boot.service_calls][4])
+    end)
 
     it("hears every chunk before the components, with the one parse", function()
       boot.action = { category = 8, param = 144, targets = { { id = 1, actions = {} } } }

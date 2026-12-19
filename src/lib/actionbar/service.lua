@@ -47,6 +47,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
      with the addon's, and a warp is nobody's bar's in particular. ]]
 
 local new_actions = require("lib/actionbar/actions")
+local new_assist = require("lib/actionbar/assist")
 local new_queue = require("lib/actionbar/queue")
 local new_spell_tier = require("lib/actionbar/spell_tier")
 local new_travel = require("lib/actionbar/travel")
@@ -451,8 +452,10 @@ local function new(deps)
   })
 
   -- What an `assist` press sends: the command `//hud assist <target>` last
-  -- left here. The session's, so it is nil again once the addon reloads.
-  local assist_command = nil
+  -- left here, with the target itself, which a press made while engaged
+  -- reads the client for. The session's, so both are nil again once the
+  -- addon reloads.
+  local assist_command, assist_target = nil, nil
 
   local actions = new_actions({
     roulette = roulette or {
@@ -894,6 +897,21 @@ local function new(deps)
     target_id = selected_id,
   })
   self.queue = queue
+
+  -- An assist press made while engaged, which the game ignores: the mob the
+  -- assisted player is on is read and attacked from here instead.
+  local assist = new_assist({
+    get_player = deps.get_player,
+    get_mob_by_target = deps.get_mob_by_target,
+    get_mob_by_name = deps.get_mob_by_name,
+    get_mob_by_index = deps.get_mob_by_index,
+    get_party = deps.get_party,
+    target_packet = deps.target_packet,
+    inject_incoming = deps.inject_incoming,
+    send_command = send_command,
+    now = frame_now,
+    note = queue.note,
+  })
 
   function self.draw_state()
     local player = get_player()
@@ -1403,6 +1421,13 @@ local function new(deps)
     return true
   end
 
+  --[[ An assist press made while engaged, whose /assist the game ignores: the
+       switch is made from here (lib/actionbar/assist). Answers whether the
+       press was dealt with, where the /assist is not sent. ]]
+  local function switched_by_assist(record, plan)
+    return plan ~= nil and record.type == "assist" and assist.press(assist_target)
+  end
+
   --[[ A bar's press, whatever pointed at it - a key or a click. `record` is
        the bar's resolved binding (nil for an empty slot, which is silent);
        `opts.flash` is called before the send, and `opts.from` names what
@@ -1443,7 +1468,7 @@ local function new(deps)
       end
       plan.command = command
     end
-    if not delay_travel(record, plan) then
+    if not switched_by_assist(record, plan) and not delay_travel(record, plan) then
       execute(plan, hint)
     end
   end
@@ -1472,7 +1497,7 @@ local function new(deps)
     if plan.kind == "enchanted" and type(plan.plan) == "table" and plan.plan.type == "pull" then
       plan.plan.held_as = nil
     end
-    if not delay_travel(record, plan) then
+    if not switched_by_assist(record, plan) and not delay_travel(record, plan) then
       execute(plan, hint)
     end
     return nil
@@ -1487,7 +1512,7 @@ local function new(deps)
     if command == nil then
       return form
     end
-    assist_command = command
+    assist_command, assist_target = command, target
     queue.note("assist target set: /assist " .. target)
     return "assist: " .. target
   end
@@ -1568,6 +1593,7 @@ local function new(deps)
     if (travel.armed() or pending_item ~= nil) and config_mode() ~= nil then
       self.end_trip("cancelled")
     end
+    assist.tick()
     tick_pending()
     local travelling, count = travel.step()
     say(count)
@@ -1582,7 +1608,7 @@ local function new(deps)
 
   --[[ Events, forwarded by the entry point - never by a bar, or two bars
        would feed one engine twice. ]]
-  function self.on_chunk(id, data, parsed)
+  function self.on_chunk(id, data, parsed, injected)
     if roulette ~= nil then
       roulette.on_chunk(id)
     end
@@ -1596,23 +1622,26 @@ local function new(deps)
       if parsed ~= nil then
         skillchain.on_action(parsed)
         queue.on_action(parsed)
+        assist.on_action(parsed)
       end
     elseif SC_CHUNKS[id] then
       skillchain.on_chunk(id, data, parsed)
     end
     if id == MESSAGE_CHUNK then
       queue.on_message(data)
+      assist.on_message(data)
     elseif id == CHARACTER_UPDATE_CHUNK then
       queue.on_update(parsed)
     elseif id == SYSTEM_MESSAGE_CHUNK then
       queue.on_system_message(data)
     elseif id == TARGET_CHUNK then
-      queue.on_target(data)
+      queue.on_target(data, injected)
     end
   end
 
   function self.on_outgoing(id, data)
     queue.on_outgoing(id, data)
+    assist.on_outgoing(id, data)
   end
 
   --- Answers true for a line that must not reach the game.
@@ -1626,6 +1655,7 @@ local function new(deps)
 
   function self.on_status(status)
     queue.on_status(status)
+    assist.on_status(status)
     if DEAD_STATUSES[status] then
       self.end_trip("cancelled")
       queue.clear("death")
