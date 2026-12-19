@@ -119,7 +119,7 @@ local function new(deps)
              whether this build could read the shape it came in. Reading it
              as "no slots, so a consumable" would fire `/item` at a Rope
              Belt, which is the thing this branch exists to refuse. ]]
-        if type(resource.slots) ~= "nil" then
+        if enchanted.is_gear(resource) then
           return none({ label .. " is not enchanted equipment." })
         end
         return { type = "use", name = label, command = command, notes = {} }
