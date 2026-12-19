@@ -3593,13 +3593,21 @@ may not read free before the deadline, and the use is then given up where before
 and was refused. In the two logged cases the lock that refused the use ended 0.90 and
 1.13s after it was sent, with nothing else leaving in between.
 
-**Two races left open** (from review). A bar press that arrives on the very frame the
+**Three races left open** (from review). A bar press that arrives on the very frame the
 lock clears, ahead of the service's tick - the pad is pumped before it, and a key or a
 click can land between two frames - finds nothing busy and goes first, and the use
-waits behind it. And a bar press the queue starts no wait on - one let through on its
+waits behind it. A bar press the queue starts no wait on - one let through on its
 recast, or a `ct` slot's line, which it never holds - does not read as busy until its
 packet is seen leaving (within 0.04s where GearSwap sends it, up to 0.4s where the game
 reads the line), so a use that comes due before then is sent beside it, and the game
-may refuse one of the two.
+may refuse one of the two. And the frame clock is `os.clock`, which runs on inside a
+frame: a lock that ends between the service's question and the queue's own check, later
+in the same frame, lets what is held go first, and the use waits behind it.
+
+**A press made while a use waits is not kept behind it** (from review). Held, it goes
+after the use. One the bar lets go - made in a lock's last second while the bar stands
+aside - goes at once, and the use waits behind whatever comes of it: the refusal, where
+the lock refuses it, or its cast and lock, where the game takes it. **Open, Kevin's
+call**: whether a waiting use should keep such a press from being let go.
 
 **Unverified in a live client** (row 66): all of it.

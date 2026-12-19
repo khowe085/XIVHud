@@ -1326,8 +1326,8 @@ describe("the action service", function()
         assert.are.equal(2, #env.equips, "it is put back on instead")
       end)
 
-      it("reads the bag no more often for waiting", function()
-        local service, env = due_in_a_lock()
+      -- Answers how many times a bag has been read since.
+      local function counting_reads(env)
         local reads, bags = 0, env.items
         env.items = setmetatable({}, {
           __index = function(_, bag)
@@ -1335,11 +1335,39 @@ describe("the action service", function()
             return bags[bag]
           end,
         })
+        return function()
+          return reads
+        end
+      end
+
+      it("reads the bag no more often for waiting", function()
+        local service, env = due_in_a_lock()
+        local reads = counting_reads(env)
         for _, frame in ipairs({ 5.1, 5.5, 5.9 }) do
           env.now = frame
           service.tick()
         end
-        assert.are.equal(0, reads, "between polls, with the bar still busy")
+        assert.are.equal(0, reads(), "between polls, with the bar still busy")
+      end)
+
+      it("reads the bag for the bar freeing on that frame alone", function()
+        local service, env = ring_warming()
+        env.now = 1.5
+        outside_cast(service)
+        for _, second in ipairs({ 2, 3, 4 }) do
+          env.now = second
+          service.tick()
+        end
+        local reads = counting_reads(env)
+        env.now = 4.21
+        service.tick()
+        local as_it_freed = reads()
+        assert.is_true(as_it_freed > 0, "the frame the lock clears")
+        for _, frame in ipairs({ 4.3, 4.6, 4.9 }) do
+          env.now = frame
+          service.tick()
+        end
+        assert.are.equal(as_it_freed, reads(), "and on none after it, until the poll's own second")
       end)
 
       it("goes ahead of a press the queue holds, which waits out the ring's lock behind it", function()

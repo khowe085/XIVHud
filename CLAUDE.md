@@ -1186,13 +1186,18 @@ the press of a piece already worn and ready, and a trip's send at the end of its
 it cannot do**: with GearSwap sending a hair ahead of every lock's end the bar may not read free
 before the deadline, and the use is then given up where before it went and was refused; in the
 two logged cases the lock that refused it ended 0.90 and 1.13s after it was sent, with nothing
-else leaving in between. Two short races are left open (from review): a bar press that arrives on
+else leaving in between. Three short races are left open (from review): a bar press that arrives on
 the very frame the lock clears, ahead of the service's tick (the pad is pumped before it, and a key
 or a click lands between two frames), finds nothing busy and goes first, the use waiting behind it;
-and a bar press the queue starts no wait on - one let through on its recast, or a `ct` slot's line,
+a bar press the queue starts no wait on - one let through on its recast, or a `ct` slot's line,
 which it never holds - does not read as busy until its packet is seen leaving, so a use that comes
-due before then is sent beside it. **Unverified in a live client.** Standing aside itself is fixed
-in XIVHud alone, by
+due before then is sent beside it; and a lock that ends between the service's question and the
+queue's own check later in the same frame, the clock running on between the two, lets what is held
+go first. **Nor is a press made while a use waits kept behind it** (from review): held, it goes
+after the use, but one the bar lets go - in a lock's last second, while it stands aside - goes at
+once, and the use waits behind whatever comes of it. **Open, Kevin's call**: whether a waiting use
+should keep such a press from being let go. **Unverified in a live client.** Standing aside itself
+is fixed in XIVHud alone, by
 decision: nothing in GearSwap changes for it and no hook is asked of it (Kevin: "We are
 not modifying gearswap for this addon"). `debug` says `standing aside for <kind>
 <name>`, `not held: <name>, standing aside` for each press let go, and `no longer
