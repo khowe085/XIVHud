@@ -1184,6 +1184,346 @@ describe("the action service", function()
       end)
     end)
 
+    --[[ The use went the moment the warm-up ended, whatever was busy. Twice in
+         one week a Warp Ring's left inside the lock after a spell GearSwap had
+         cast in the warm-up: the game answered "Unable to use item." and each
+         trip took a second press (Kevin's logs of 2026-12-13 and 12-16). With
+         the queue on it waits for the bar to be free (Kevin, 2026-12-18). ]]
+    describe("a warmed-up piece's use and the queue", function()
+      local ACTION = 0x028
+      local USE = 'input /item "Tavnazian Ring" <me>'
+
+      local function act(category, param)
+        return { actor_id = 777, category = category, param = param or 0, targets = {} }
+      end
+
+      -- A spell from outside the bar that finishes now: 2.7s of lock.
+      local function outside_cast(service)
+        service.on_chunk(ACTION, "raw", act(8, 24931))
+        service.on_chunk(ACTION, "raw", act(4, 1))
+      end
+
+      -- The ring pressed at 0 and warm from its first poll, so that its use
+      -- is due at 5, the travel delay. `press` is what was pressed.
+      local function ring_warming(mode, press)
+        local service, env = world()
+        env.config.queue = mode or "on"
+        ring_in_bag(env)
+        if press ~= nil then
+          press(service)
+        else
+          service.warp(false)
+        end
+        env.now = 1
+        service.tick()
+        env.ext.usable = true
+        return service, env
+      end
+
+      -- The same, with a lock running until 6.7 when the use comes due.
+      local function due_in_a_lock(mode, press)
+        local service, env = ring_warming(mode, press)
+        env.now = 4
+        outside_cast(service)
+        env.now = 5
+        service.tick()
+        return service, env
+      end
+
+      it("goes as the warm-up ends with nothing busy, as ever", function()
+        local service, env = ring_warming()
+        env.now = 5
+        service.tick()
+        assert.are.same({ "gs disable ring1", USE, "gs enable ring1" }, env.commands)
+      end)
+
+      it("waits out a lock running as the warm-up ends, and goes the frame it clears", function()
+        local service, env = due_in_a_lock()
+        assert.are.same({ "gs disable ring1" }, env.commands, "due, with 1.7s of the lock left")
+        env.now = 6.69
+        service.tick()
+        assert.are.same({ "gs disable ring1" }, env.commands, "and the piece stays held from GearSwap")
+        env.now = 6.71
+        service.tick()
+        assert.are.same({ "gs disable ring1", USE, "gs enable ring1" }, env.commands)
+      end)
+
+      it("waits out a cast still running, and then its lock", function()
+        local service, env = ring_warming()
+        env.now = 4.5
+        service.on_chunk(ACTION, "raw", act(8, 24931))
+        env.now = 5
+        service.tick()
+        env.now = 7
+        service.on_chunk(ACTION, "raw", act(4, 1))
+        service.tick()
+        env.now = 9.69
+        service.tick()
+        assert.are.same({ "gs disable ring1" }, env.commands)
+        env.now = 9.71
+        service.tick()
+        assert.are.equal(USE, env.commands[2])
+      end)
+
+      it("says so in the debug log alone, once", function()
+        local service, env = ring_warming("debug")
+        env.now = 4
+        outside_cast(service)
+        local lines = #env.chat
+        env.now = 5
+        service.tick()
+        env.now = 6
+        service.tick()
+        env.now = 6.71
+        service.tick()
+        assert.are.equal(lines, #env.chat, "nothing in chat: " .. said(env))
+        assert.is_not_nil(logged(env):find("Tavnazian Ring's use waits: lock 1.70s", 1, true), logged(env))
+        local _, waits = logged(env):gsub("use waits", "")
+        assert.are.equal(1, waits, "not at every poll: " .. logged(env))
+        assert.is_not_nil(logged(env):find("Tavnazian Ring's use goes after 1.71s", 1, true), logged(env))
+      end)
+
+      it("gives up in words of its own when the bar never frees", function()
+        local service, env = due_in_a_lock()
+        env.time = env.time + 60
+        env.now = 6
+        service.tick()
+        assert.are.same({ "gs disable ring1", "gs enable ring1" }, env.commands)
+        assert.is_not_nil(
+          said(env):find("warp abandoned - Tavnazian Ring never found the bar free", 1, true),
+          said(env)
+        )
+      end)
+
+      it("goes, late as it is, where the bar frees on the frame it would be given up", function()
+        local service, env = due_in_a_lock()
+        env.time = env.time + 60
+        env.now = 6.71
+        service.tick()
+        assert.are.same({ "gs disable ring1", USE, "gs enable ring1" }, env.commands)
+        assert.is_nil(said(env):find("abandoned", 1, true), said(env))
+      end)
+
+      it("still gives up as taking too long where the use never came due", function()
+        local service, env = ring_warming()
+        env.ext.usable = false
+        env.time = env.time + 60
+        env.now = 2
+        service.tick()
+        assert.is_not_nil(said(env):find("warp abandoned - Tavnazian Ring took too long", 1, true), said(env))
+      end)
+
+      --[[ The poll that found the use due can be a second old by the frame
+           the queue frees, so the piece is read again on that frame, and on
+           no other (from review). ]]
+      it("does not use a piece that has come off since it was last read", function()
+        local service, env = due_in_a_lock()
+        env.items[0][1].status = 0
+        env.equip_lands = false
+        env.now = 6.71
+        service.tick()
+        assert.are.same({ "gs disable ring1" }, env.commands, "the bar is free and the ring is not on")
+        assert.are.equal(2, #env.equips, "it is put back on instead")
+      end)
+
+      it("reads the bag no more often for waiting", function()
+        local service, env = due_in_a_lock()
+        local reads, bags = 0, env.items
+        env.items = setmetatable({}, {
+          __index = function(_, bag)
+            reads = reads + 1
+            return bags[bag]
+          end,
+        })
+        for _, frame in ipairs({ 5.1, 5.5, 5.9 }) do
+          env.now = frame
+          service.tick()
+        end
+        assert.are.equal(0, reads, "between polls, with the bar still busy")
+      end)
+
+      it("goes ahead of a press the queue holds, which waits out the ring's lock behind it", function()
+        local service, env = due_in_a_lock()
+        service.fire({ type = "ma", action = "Cure", target = "me" })
+        env.now = 6.71
+        service.tick()
+        assert.are.same({ "gs disable ring1", USE, "gs enable ring1" }, env.commands, "the ring's use alone")
+        service.on_outgoing(0x037, "item use")
+        local start = act(9, 24931)
+        start.targets = { { actions = { { param = 26123 } } } }
+        service.on_chunk(ACTION, "raw", start)
+        service.on_chunk(ACTION, "raw", act(5, 26123))
+        env.now = 9.4
+        service.tick()
+        assert.are.equal(3, #env.commands, "held through the lock a piece of gear's use leaves")
+        env.now = 9.42
+        service.tick()
+        assert.are.equal('input /ma "Cure" <me>', env.commands[4])
+      end)
+
+      --[[ The poll runs once a second, so a lock can clear before any poll has
+           found the use due. Left to the next poll, the queue's release went
+           first and the ring waited behind that press's cast and lock (from
+           review): a pending piece is polled on the frame the queue frees. ]]
+      it("goes ahead of a held press where the lock clears before a poll has found it due", function()
+        local service, env = ring_warming()
+        env.now = 2.5
+        outside_cast(service)
+        env.now = 4.5
+        service.tick()
+        service.fire({ type = "ma", action = "Cure", target = "me" })
+        env.now = 5.1
+        service.tick()
+        assert.are.same({ "gs disable ring1" }, env.commands, "warm, the delay over, and the lock still running")
+        env.now = 5.21
+        service.tick()
+        assert.are.same({ "gs disable ring1", USE, "gs enable ring1" }, env.commands)
+      end)
+
+      it("reads the piece afresh where the bar frees between two polls", function()
+        local service, env = ring_warming()
+        env.now = 3
+        outside_cast(service)
+        env.now = 5
+        service.tick()
+        env.items[0][1].status = 0
+        env.equip_lands = false
+        env.now = 5.71
+        service.tick()
+        assert.are.same({ "gs disable ring1" }, env.commands, "found due at 5, and off by the frame the lock clears")
+        assert.are.equal(2, #env.equips, "it is put back on instead")
+      end)
+
+      --[[ The queue ends some waits in its own step, which runs later in the
+           frame than the use is judged: a send its target's death left
+           unanswered still read as busy here, and the queue's release went
+           first (from review). ]]
+      it("goes ahead of a held press where the bar frees at a target's death", function()
+        -- A raw outgoing 0x01A for a weaponskill at a mob, its id at 0x04, and
+        -- a raw 0x029 saying that mob fell: its id at 0x08, message 6 at 0x18.
+        local mob = string.char(0x41, 0x66, 0x03, 0x01)
+        local weaponskill = string.rep("\0", 4)
+          .. mob
+          .. string.rep("\0", 2)
+          .. string.char(7, 0)
+          .. string.rep("\0", 16)
+        local fell = string.rep("\0", 4)
+          .. string.char(0x78, 0x03, 0, 0)
+          .. mob
+          .. string.rep("\0", 12)
+          .. string.char(6, 0, 0, 0)
+        local service, env = ring_warming()
+        env.now = 4.5
+        service.on_outgoing(0x01A, weaponskill)
+        service.fire({ type = "ma", action = "Cure", target = "me" })
+        env.now = 5
+        service.tick()
+        assert.are.same({ "gs disable ring1" }, env.commands, "due, with the weaponskill unanswered")
+        service.on_chunk(0x029, fell, nil)
+        env.now = 5.3
+        service.tick()
+        assert.are.same({ "gs disable ring1", USE, "gs enable ring1" }, env.commands)
+      end)
+
+      it("leaves the queue its line for a send nothing answered, the use going as that wait ends", function()
+        local service, env = ring_warming("debug")
+        env.now = 4.9
+        service.on_outgoing(0x01A, string.rep("\0", 10) .. string.char(9, 0) .. string.rep("\0", 16))
+        env.now = 5
+        service.tick()
+        env.now = 6.91
+        service.tick()
+        local log = logged(env)
+        local unanswered = log:find("no answer to the last send", 1, true)
+        local goes = log:find("Tavnazian Ring's use goes after", 1, true)
+        assert.is_not_nil(unanswered, log)
+        assert.is_not_nil(goes, log)
+        assert.is_true(unanswered < goes, log)
+      end)
+
+      it("keeps the poll's own clock through a poll made as the queue frees", function()
+        local service, env = ring_warming()
+        env.now = 1.5
+        outside_cast(service)
+        for _, second in ipairs({ 2, 3, 4 }) do
+          env.now = second
+          service.tick()
+        end
+        env.now = 4.21
+        service.tick()
+        assert.are.same({ "gs disable ring1" }, env.commands, "the lock is over, the travel delay is not")
+        env.now = 5
+        service.tick()
+        assert.are.equal(USE, env.commands[2], "at the delay's end, as with nothing cast")
+      end)
+
+      it("waits out a send nothing has answered yet", function()
+        local service, env = ring_warming("debug")
+        env.now = 4.9
+        -- A raw outgoing 0x01A for a job ability: its category at 0x0A.
+        service.on_outgoing(0x01A, string.rep("\0", 10) .. string.char(9, 0) .. string.rep("\0", 16))
+        env.now = 5
+        service.tick()
+        env.now = 6.89
+        service.tick()
+        assert.are.same({ "gs disable ring1" }, env.commands)
+        assert.is_not_nil(logged(env):find("Tavnazian Ring's use waits: unanswered", 1, true), logged(env))
+        env.now = 6.91
+        service.tick()
+        assert.are.equal(USE, env.commands[2])
+      end)
+
+      it("gives up as taking too long where the piece had come off again", function()
+        local service, env = due_in_a_lock()
+        env.items[0][1].status = 0
+        env.equip_lands = false
+        env.now = 6
+        service.tick()
+        env.time = env.time + 60
+        env.now = 6.5
+        service.tick()
+        assert.is_not_nil(said(env):find("warp abandoned - Tavnazian Ring took too long", 1, true), said(env))
+      end)
+
+      it("is the bar's own send: nothing stands aside for its packet", function()
+        local service, env = ring_warming("debug")
+        env.now = 5
+        service.tick()
+        service.on_outgoing(0x037, "item use")
+        assert.is_not_nil(logged(env):find("out item", 1, true), logged(env))
+        assert.is_nil(logged(env):find("standing aside", 1, true), logged(env))
+      end)
+
+      it("broadcasts `warp all` with the use, not while it waits", function()
+        local service, env = due_in_a_lock(nil, function(service)
+          service.warp(true)
+        end)
+        assert.are.same({}, env.ipc)
+        env.now = 6.71
+        service.tick()
+        assert.are.same({ service.ipc_warp_message }, env.ipc)
+      end)
+
+      it("holds an enchanted item's use the same way, and gives it up under its own name", function()
+        local service, env = due_in_a_lock(nil, function(service)
+          service.fire({ type = "enchanteditem", action = "Tavnazian Ring", target = "me" })
+        end)
+        assert.are.same({ "gs disable ring1" }, env.commands)
+        env.time = env.time + 60
+        env.now = 6
+        service.tick()
+        assert.is_not_nil(
+          said(env):find("enchanted item abandoned - Tavnazian Ring never found the bar free", 1, true),
+          said(env)
+        )
+      end)
+
+      it("goes as the warm-up ends whatever is busy, with the queue off", function()
+        local _, env = due_in_a_lock("off")
+        assert.are.equal(USE, env.commands[2])
+      end)
+    end)
+
     it("abandons a wait under suppression and releases the hold", function()
       local service, env = world()
       ring_in_bag(env)

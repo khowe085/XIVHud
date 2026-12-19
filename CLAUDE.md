@@ -1155,14 +1155,44 @@ queues; the first automatic cast always gets in, and so does one within two seco
 a bar send (0.4s after an ability the bar sent) and GearSwap's retry of a cast of its
 own that was interrupted, which its source puts 1.35s after the interrupt, and an
 interrupt's lock is never stood aside in anyway; and what the service sends without
-asking the queue - an enchanted item's use, at the press or after its warm-up, a
-reraise slot's gear, a
-warp's cast - is not counted as the bar's. **Nor is such a use held**: the service sends a
-warmed-up piece's use the moment its warm-up ends, whatever is busy. A Warp Ring's went into the
-lock after one of GearSwap's automatic spells twice in a week (2026-12-13 19:35:21 and 12-16
-21:16:19, 1.80s after a finish and 1.56s after an interrupt): the game answered "Unable to use
-item.", the addon said nothing more, and each trip took a second press and a second warm-up.
-Not changed. Standing aside itself is fixed in XIVHud alone, by
+asking the queue - an enchanted item's use at the press, the piece already on and ready, a
+reraise slot's gear used the same way, a
+warp's cast - is not counted as the bar's. **A warmed-up piece's use is the one
+that waits for the bar** (Kevin, 2026-12-18: "Yes, build it"; row 66 of the plan). It went the
+moment its warm-up ended, whatever was busy, and a Warp Ring's went into the lock after one of
+GearSwap's automatic spells twice in a week (2026-12-13 19:35:21 and 12-16 21:16:19, 1.80s after
+a finish and 1.56s after an interrupt): the game answered "Unable to use item.", the addon said
+nothing more, and each trip took a second press and a second warm-up. So a use that has come due
+while the queue is busy is kept back by the service's pending machine (`tick_pending`), the
+piece staying on and held from GearSwap and the once-a-second poll still reading it, and goes on
+the frame the queue frees - a pending piece is polled on that frame, whatever the poll's clock
+says and whether or not its use had been found due, so that a reading a second old is not used
+and a lock that clears between two polls cannot let the queue's release in first, and the queue
+is asked first to end the waits that are over (`queue.expire`: it ends them in its own step,
+later in the frame, where a wait its target's death had ended read as busy for one frame more
+and the release went ahead) - **ahead of whatever the queue holds** (Kevin: "Ring's use first").
+The service tells the queue so (`queue.own_send`): the bar reads as busy for it as for a press on
+its way out, what is held waits behind the use and its lock, and its packet is the bar's own, so
+nothing stands aside for it. Nothing is said in chat while it waits (Kevin: "Silent"); `debug`
+writes `<item>'s use waits: <what the queue is busy with>` once and `<item>'s use goes after
+<n>s`, the second line the author's addition and his to keep or drop. A use the bar never frees
+for by the wait's own deadline is given up in words of its own, `<noun> abandoned - <item> never
+found the bar free` (Kevin: "Give up, say why"), where one that never came due still says `took
+too long`; freed on that very frame it goes. With the queue off nothing reads as busy and the use
+goes as it always did. A warp's ring, an `enchanteditem` slot and a reraise slot's gear all wait
+this way, and `warp all` is broadcast with the use. **Not covered, and not asked**: a use made at
+the press of a piece already worn and ready, and a trip's send at the end of its travel countdown
+(a warp spell, a mount, a ring already charged), each of which still goes whatever is busy. **What
+it cannot do**: with GearSwap sending a hair ahead of every lock's end the bar may not read free
+before the deadline, and the use is then given up where before it went and was refused; in the
+two logged cases the lock that refused it ended 0.90 and 1.13s after it was sent, with nothing
+else leaving in between. Two short races are left open (from review): a bar press that arrives on
+the very frame the lock clears, ahead of the service's tick (the pad is pumped before it, and a key
+or a click lands between two frames), finds nothing busy and goes first, the use waiting behind it;
+and a bar press the queue starts no wait on - one let through on its recast, or a `ct` slot's line,
+which it never holds - does not read as busy until its packet is seen leaving, so a use that comes
+due before then is sent beside it. **Unverified in a live client.** Standing aside itself is fixed
+in XIVHud alone, by
 decision: nothing in GearSwap changes for it and no hook is asked of it (Kevin: "We are
 not modifying gearswap for this addon"). `debug` says `standing aside for <kind>
 <name>`, `not held: <name>, standing aside` for each press let go, and `no longer
@@ -1319,8 +1349,9 @@ one used up. So `//hud queue lock item` sets the wait after a potion alone, and 
 with `spell`: it is that setting and no seventh kind of its own, the author's reading of "the
 spell's lock" until he kept it (Kevin, 2026-12-18: "Keep on spell"). **And that lock is never stood aside in** (Kevin, the same day,
 asked after a review: "Hold to the lock's end"), as an interrupt's is not. The bar stands aside
-for nearly every such use, since the game's menu, GearSwap and the bar's own `enchanteditem` slot
-all send it without the queue, and a mash let go in the lock's last second, from 1.7s in, would
+for nearly every such use, since the game's menu and GearSwap send it without the queue, as the
+bar's own `enchanteditem` slot did until 2026-12-18 and still does for a piece used at the press,
+and a mash let go in the lock's last second, from 1.7s in, would
 have met the game's refusal again, as three of the four below would have. The cost is the
 interrupt's: while GearSwap casts on its own, a press held there can wait behind one automatic
 cast. Both took the item's second until then. In his run of 2026-12-12 on

@@ -1125,11 +1125,46 @@ local function new(deps)
     end
   end
 
+  --- Sends a warmed-up piece's use and lets go of the piece. The queue is
+  --- told, so that what it holds waits behind this and the packet reads as
+  --- the bar's own. `waiting_since` is when the use began to wait for the
+  --- queue, where it did.
+  local function use_pending(now, waiting_since)
+    local command = pending_item.command
+    if pending_item.target ~= nil then
+      command = aimed_command(command, pending_item.target)
+      if command == nil then
+        abandon("lost its target")
+        return
+      end
+    end
+    if waiting_since ~= nil then
+      queue.note(("%s's use goes after %.2fs"):format(tostring(pending_item.name), now - waiting_since))
+    end
+    local broadcast = pending_item.broadcast
+    queue.own_send()
+    send_command(command)
+    abort_pending(nil)
+    if broadcast ~= nil then
+      broadcast()
+    end
+  end
+
   --[[ One poll of the equip -> wait -> use machine, from the tick: no
        coroutine sleeps, and every exit re-enables GearSwap. The poll runs
        once a second, never a whole-bag read per frame; the suppression and
        deadline aborts check every frame, ahead of the poll gate. A pull
-       keeps its own, shorter, clock. ]]
+       keeps its own, shorter, clock.
+
+       A use that has come due waits for the queue to be free (Kevin,
+       2026-12-18): sent as the warm-up ended whatever was busy, a Warp
+       Ring's went into the lock after a spell GearSwap had cast in the
+       warm-up twice in a week, and the game refused it. The piece stays on
+       and held from GearSwap meanwhile, the poll keeps reading it, and the
+       use goes on the frame the queue frees - ahead of whatever the queue
+       holds - or is given up at the deadline. Silent outside the debug log.
+       With the queue off nothing reads as busy and it goes as it always
+       did. ]]
   local function tick_pending()
     if pending_item == nil then
       return
@@ -1142,15 +1177,36 @@ local function new(deps)
       tick_pull(frame_now())
       return
     end
-    if time_now() >= pending_item.deadline then
-      abandon("took too long")
-      return
-    end
     local now = frame_now()
-    if pending_item.next_poll ~= nil and now < pending_item.next_poll then
-      return
+    --[[ The piece is polled on the frame the queue frees, whatever the poll's
+         clock says and whether or not a poll had found its use due: the last
+         reading can be a second old, and a lock that clears between two polls
+         would let the queue's release in ahead of the use. Ahead of the
+         deadline too, so that a use freed on that very frame goes. The
+         queue ends its waits in its step, later in the frame, so it is
+         asked to end those that are over first. ]]
+    queue.expire()
+    local busy = queue.busy()
+    local freed = not busy and (pending_item.due or pending_item.was_busy)
+    pending_item.was_busy = busy
+    local scheduled = pending_item.next_poll == nil or now >= pending_item.next_poll
+    if not freed then
+      if time_now() >= pending_item.deadline then
+        abandon(pending_item.due and "never found the bar free" or "took too long")
+        return
+      end
+      if not scheduled then
+        return
+      end
     end
-    pending_item.next_poll = now + 1
+    -- A poll made only because the queue freed leaves the poll's clock alone,
+    -- or a use due at the next scheduled poll would go late.
+    if scheduled then
+      pending_item.next_poll = now + 1
+    end
+    -- Due is read afresh by every poll: the piece may have come off.
+    local waiting_since = pending_item.waiting_since
+    pending_item.due, pending_item.waiting_since = nil, nil
     local bag = read_bag(pending_item.bag)
     -- Matched by id AND slot: the remembered slot is not trusted to still
     -- hold the ring (a sort, a trade, GearSwap itself can move it).
@@ -1232,19 +1288,14 @@ local function new(deps)
       end
     end
     if step == "use" and hold <= 0 then
-      local command = pending_item.command
-      if pending_item.target ~= nil then
-        command = aimed_command(command, pending_item.target)
-        if command == nil then
-          abandon("lost its target")
-          return
-        end
+      if not busy then
+        use_pending(now, waiting_since)
+        return
       end
-      local broadcast = pending_item.broadcast
-      send_command(command)
-      abort_pending(nil)
-      if broadcast ~= nil then
-        broadcast()
+      pending_item.due = true
+      pending_item.waiting_since = waiting_since or now
+      if waiting_since == nil then
+        queue.note(("%s's use waits: %s"):format(tostring(pending_item.name), queue.doing()))
       end
     elseif step == "abandon" then
       -- The REMAINING delay exceeds the bound, so waiting is pointless.

@@ -751,6 +751,7 @@ start bracket the true lock. Every line is in `debug.log`.
 | 63 | With the queue in `debug`, use Weapon Bash from the bar (or a Jump, or Shield Bash), then run a macro's spell or ability half a second on | Whether `finish weaponskill, lock 2.40s` follows the `out ability`, and whether the macro's send inside those 2.4s is taken or refused | An ability whose finish comes as a category 3 packet locks the bar as a weaponskill does: `FINISH_KINDS` reads the category alone. Seen on 2026-12-11: `out ability Weapon Bash`, then `finish weaponskill, lock 2.40s` with no start before it, three times (21:17:02, 21:26:35 and 21:40:58), and a Dread Spikes pressed 1.38s after the second was held 1.02s to that lock's end. How long the game locks after one is not known, nothing having left inside those 2.4s; an ability's lock is 0.5s. Twice more on `da21bbb` (2026-12-12, 04:12:04 and 04:34:59), the `finish weaponskill` 0.93 and 0.78s after the `out ability`; nothing but more taps of Weapon Bash was pressed inside either lock. Twice more on `2f4540d` (2026-12-12, 22:57:53 and 23:36:22), the `finish weaponskill` 0.87 and 0.75s after the `out ability`; the next thing sent was an Origin 3.35 and 5.02s after the finish, and each started. Nine more over 2026-12-13 to 12-15: four refused for range (message 154) and five finished as a weaponskill. **A spell sent 0.23s after one such finish started** (an Absorb-TP from outside the bar, 2026-12-14 23:05:02, its `start` 0.99s on), so the game does not lock as after a weaponskill there and the 2.4s is longer than its own. One sample |
 | 64 | With the queue in `debug`: (a) press a `<t>` nuke slot, and OK a `<stnpc>` one, in the second or two after its mob dies; (b) press one more than three seconds after, the corpse still targeted; (c) cast one at a mob the party kills before the cast begins; (d) press a Raise slot at a player who has just fallen | (a) `swallowed <name>, the target died (<id> fell <n>s ago)`, no `out spell`, and the next press going at once. (b) `out spell`, no `the target died` line, and `no answer to the last send, a spell at <id>` when its cast time and 0.8s have run - or a `start spell` or a `refused`, if the game answers one after all. (c) `out spell`, `fell <id>`, `the target died, no answer to come`, and what was held behind it released there. (d) `out spell` and its `start`, as ever | A spell at a monster that has died (2026-12-11). That a spell pressed at a monster's corpse is not sent, that one already gone stops holding the bar at the death, that a death more than three seconds old ends no wait, and that a Raise is untouched. Whether the game ever answers such a spell - four of four drew nothing - is what (b) would show, and how often a spell is pressed at a corpse that old, which is what the three-second bound on the wait gives up. First run on the build (`da21bbb`, 2026-12-12, DRK in Apollyon, 584 spell starts): none of (a) to (d) came up. No spell was pressed or OK'd at a monster inside three seconds of its `fell` line, and none was sent at one that died before it started; the nine `the target died` swallows and the one `the target died, no answer to come` were all weaponskills. `no answer to the last send, a spell at <id>` was written twice, each at a monster still alive: a Bio II that chat shows refused for range, with no refusal line in the log (02:10:18, after 2.30s), and an Absorb-ACC sent as a Sleep landed (04:09:32, after 2.01s). Second run (`2f4540d`, 2026-12-12, DRK, 418 spell starts): (c) seen once, with nothing held behind it. A held Absorb-STR was released at a lock's end and left at 23:53:34; `fell 16933415` came 0.04s later and `the target died, no answer to come` 0.02s after that, and nothing answered the spell, the fifth of five. The next Absorb-STR left 2.01s after the first, at the mob auto-target had picked, and cast. (a), (b) and (d) did not come up: no spell was pressed or OK'd at a monster inside three seconds of its `fell` line, the two `the target died` swallows being Origin's. `no answer to the last send, a spell at <id>` once, the Absorb-TP sent under a stun (23:45:18, after 2.00s; row 40). The day after (2026-12-13, DRK, 107 spell starts): none of (a) to (d) came up. The one `the target died` swallow was Origin's (row 44), and the one `no answer to the last send, a spell at <id>` a Drain II at a monster still alive, sent 0.06s after the game refused its first send (message 233, "You are ineligible to attack that target.", 12:26:23), which held the bar 3.80s. **(a) seen three times** over 2026-12-13 to 12-18 on `2f4540d`: an Absorb-TP pressed at `<t>` 1.39s after its mob fell (12-13 16:28:17), and at a cursor's OK a Silence 1.02s after (12-16 00:50:07) and a Fire V 1.92s after, which the tier walk had first settled on Fire IV (12-16 22:38:52): each `swallowed <name>, the target died (<id> fell <n>s ago)` and nothing sent. **(c) seven more times**, six of GearSwap's own spells and a Drain II the bar let go: `fell` 0.01 to 0.40s after the spell left, or 0.35s before it, the wait ended at `the target died, no answer to come`, and nothing answered any of them, twelve of twelve now. Nothing was held behind one. (b) and (d) did not come up |
 | 65 | With the queue in `debug`: (a) use an enchanted ring (an Echad, a Caliber or a Facility Ring) or a Wh. Rarab Cap +1, from the bar or from the game's menu, and mash a bar spell or weaponskill through its use and the 2.7s after; (b) use an item that is used up (Echo Drops, a Silent Oil) and do the same; (c) with a spell or weaponskill held in a ring's lock, have a macro or GearSwap use a job ability inside it | (a) `standing aside for item`, `finish item, lock 2.70s`, `hold` lines and no `not held: ..., standing aside` to the lock's end, `release` 2.70s after the finish, `out` at about +2.72 and a `start`, with no `refused, message 17` or `90`. (b) `finish item, lock 1.00s` and, standing aside, the press let go inside that second, as before. (c) `finish ability, lock 0.50s` in the ring's lock's place and the held press released half a second on: whether a `start` follows it or a `refused` | The use of a piece of gear locks as a spell does, and that lock is never stood aside in (2026-12-13). That the items resource marks those pieces with `slots` and a consumable without, which is all the rule reads; that no press is let go inside the lock; and that the spell's 2.7s is long enough: before the change the game refused a send 2.25s after a ring's finish and took one 2.80s after. A macro's spell or ability 2.3 to 2.7s after a ring's use would narrow that bracket, since a bar press is held there and never tests it. (c) is the rule that a newer finish replaces a lock, met by a ring's: should the game take an ability inside a ring's lock while still refusing a spell or a weaponskill there, the release that ability frees is refused, and no log shows either way (from review). No sample over 2026-12-13 to 12-18: every load in that log is `2f4540d` (`queue.lua 86077 bytes`), the build before this one |
+| 66 | With the queue in `debug`: (a) press `warp` with a Warp Ring to equip, and cast a spell so that it finishes a second or two before the warm-up ends; (b) the same with a bar press made in that spell's lock; (c) the same under GearSwap's automatic modes; (d) `//hud queue off` and (a) again | (a) `<ring>'s use waits: lock <n>s` as the count reaches its end and no chat line, then `<ring>'s use goes after <n>s`, `out item` with no `standing aside for item`, `start item` and the zone. (b) the bar press held, and released only after the ring's `finish item, lock 2.70s`. (c) the same, or `warp abandoned - <ring> never found the bar free` 45s after the press. (d) nothing in `debug.log`, which the queue writes only while it is on, and the game's "Unable to use item." in chat, as before | A warmed-up piece's use waits for the bar (2026-12-18). That the use goes on the frame the lock clears and is taken, with the piece still on; that a press held behind it still goes; and under (c) whether the bar ever reads free with GearSwap sending a hair ahead of each lock's end, which is what the give-up is for |
 
 ## The finish backstop, bounded (Kevin, 2026-11-06)
 
@@ -1362,8 +1363,10 @@ only").
   was interrupted, which its source puts 1.35s after the interrupt.
 - What the service sends without asking the queue - an enchanted item's use, at the
   press or after its warm-up, a reraise slot's gear, a warp's cast - is not counted as
-  the bar's. A hook the service calls as it sends would close that (review, 2026-11-22).
-  Not built.
+  the bar's. A hook the service calls as it sends would close that (review, 2026-11-22):
+  built for a warmed-up piece's use on 2026-12-18 (`queue.own_send`, the last section),
+  so that one is the bar's own now. For a use made at the press, and for a warp's cast,
+  it is not built.
 
 **Not done.** Beating GearSwap by timing alone, its 2.5s after a spell being at the edge
 of what the server accepts. Blocking its packet, which would leave it mid-action in the
@@ -3487,8 +3490,8 @@ own to mend is the first below.
   after a Dread Spikes' finish and 1.56s after an interrupted Endark II, and the game
   answered "Unable to use item." (message 56). The addon said nothing after its `1...`,
   the GearSwap hold was released, and each took a second press and a second warm-up.
-  Of the week's 19 presses, 15 trips zoned 24 to 29s after their first press. Not
-  changed.
+  Of the week's 19 presses, 15 trips zoned 24 to 29s after their first press. Changed
+  the same day: the section after this one.
 - **The satchel pull is confirmed, by count** (crossbar plan rows 9.11 and 9.14). His
   bag searches (findAll) at 2026-12-12 22:02, 12-14 19:44 and 12-18 20:16 each found
   every Silent Oil and Prism Powder in the satchel and none in the inventory: 108 and
@@ -3527,3 +3530,76 @@ own to mend is the first below.
   day's commits in his GearSwap worktree fix a buff entry resent on its recast.
 - `unlisted message 705`, `53` and `36` once each with a send unanswered, each send
   answered after; no refusal the list lacks.
+
+## A warmed-up piece's use waits for the bar (Kevin, 2026-12-18)
+
+The week of 2026-12-13 to 12-18 lost two warps to a lock (the section before this one):
+the service sent a Warp Ring's use the moment its warm-up ended, 1.80s after one of
+GearSwap's spells had finished and 1.56s after one was interrupted, and the game answered
+"Unable to use item." Asked whether to hold a warmed-up ring's use until the bar is free,
+Kevin: **"Yes, build it"**. Three calls were asked of him before it was written:
+
+- A use the bar never frees for by the wait's own deadline: **"Give up, say why"**.
+- Anything in chat while it waits: **"Silent"**.
+- A bar press held as the lock clears, and which of the two goes first: **"Ring's use
+  first"**.
+
+Built:
+
+- **The pending machine keeps a due use back while the queue is busy** (`tick_pending`
+  in `service.lua`). The poll that finds the piece on and its enchantment up asks
+  `queue.busy()`: free, the use goes as before; busy, it is marked due and the piece
+  stays on and held from GearSwap. Every frame after that asks again, with no bag read,
+  and on the frame the queue frees a pending piece is polled, whatever the poll's clock
+  says and whether or not its use had been found due, and used if that poll finds it
+  ready: the last reading can be a second old, and a lock that clears between two polls
+  would otherwise let the queue's release in first (both from review). That extra poll
+  leaves the poll's own clock alone, so a use due at the next scheduled poll is not made
+  late by it. The queue is asked to end the waits that are over before it is asked
+  whether it is busy (`queue.expire`): it ends them in its own step, later in the frame,
+  so a wait its target's death had ended read as busy for one frame more and the queue's
+  release went first, and a send whose wait had run out lost its `no answer` line to the
+  use's own send (from review). The once-a-second poll goes on reading the piece
+  meanwhile and takes the mark back where it has come off.
+- **It goes ahead of whatever the queue holds.** The pending machine runs before the
+  queue's release in the tick and tells the queue of the send (`queue.own_send`): the bar
+  is busy for the 0.6s a send has to be seen leaving, as for a press on its way out, so
+  a held press stays held behind the use, its cast and its lock (a piece of gear's: the
+  spell's 2.7s, never stood aside in). Its packet, inside two seconds, is the bar's own,
+  so nothing stands aside for it. The bar's own last press keeps its answer through it:
+  one let through on a recast nearly up starts no wait, so nothing reads as busy while it
+  is on its way, and forgotten its repeat would be held and cast again (from review).
+  Told of a send while something is busy, the queue changes nothing.
+- **Given up in words of its own.** At the wait's deadline (the piece's give-up and 15s
+  after the press: 45s for a Warp Ring, 55s for a Tavnazian Ring or the reraise gear) a
+  use still due says `<noun> abandoned - <item> never found the bar free` and the
+  GearSwap hold is released. One that never came due says `took too long`, as before.
+  A use the queue frees on the deadline's own frame goes.
+- **Silent in chat.** `debug` writes `<item>'s use waits: <lock <n>s, casting or
+  unanswered>` once, when the wait begins, and `<item>'s use goes after <n>s` when it
+  ends. The second line was not asked for: the `out item` after it names no item.
+- With the queue off, or the libraries failed, nothing reads as busy and the use goes at
+  the warm-up's end as it always did.
+- One machine, so a warp's ring, an `enchanteditem` slot and a reraise slot's gear all
+  wait this way, and `warp all` is broadcast when the use goes.
+
+**Not covered, and not asked**: a use made at the press of a piece already worn and
+ready, and a trip's send at the end of its travel countdown (a warp spell, a mount, a
+ring already charged). Each still goes whatever is busy, and the queue is not told of
+either.
+
+**What it cannot do**: with GearSwap sending a hair ahead of every lock's end the bar
+may not read free before the deadline, and the use is then given up where before it went
+and was refused. In the two logged cases the lock that refused the use ended 0.90 and
+1.13s after it was sent, with nothing else leaving in between.
+
+**Two races left open** (from review). A bar press that arrives on the very frame the
+lock clears, ahead of the service's tick - the pad is pumped before it, and a key or a
+click can land between two frames - finds nothing busy and goes first, and the use
+waits behind it. And a bar press the queue starts no wait on - one let through on its
+recast, or a `ct` slot's line, which it never holds - does not read as busy until its
+packet is seen leaving (within 0.04s where GearSwap sends it, up to 0.4s where the game
+reads the line), so a use that comes due before then is sent beside it, and the game
+may refuse one of the two.
+
+**Unverified in a live client** (row 66): all of it.

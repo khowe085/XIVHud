@@ -941,6 +941,13 @@ bag mid-wait, or `cannot be read`). A few items whose enchantments take longer
 to come up are allowed a correspondingly longer wait; the Tavnazian Ring is
 one.
 
+With the [action queue](../Home.md#the-action-queue) on, a piece whose warm-up
+ends while you are casting, or in the wait after, is not used into the game's
+refusal: its use waits, with nothing said, until you are free to act, and then
+goes ahead of any press the queue is holding. If you are never free before the
+wait's own limit it is given up with `enchanted item abandoned - <item> never
+found the bar free`.
+
 A slot on recast says so instead of firing, and only one of these can be in
 flight at a time (a warp counts as one too - there is one pair of hands).
 If you press one while a `warp` countdown is running, the warp is refused
@@ -1254,7 +1261,9 @@ will take (at the press too wherever the game's data names the item's warm-up,
 which it does for the warp items - a figure read from that data rather than
 checked in a live client - otherwise as soon as the game will say), then the
 last five seconds. It ends as an enchanted item's wait does, with `warp
-cancelled - <item>` or, under a cutscene, `warp abandoned`. If it comes up
+cancelled - <item>` or, under a cutscene, `warp abandoned`, and its use waits
+for you to be free to act as an enchanted item's does, given up as `warp
+abandoned - <item> never found the bar free`. If it comes up
 later than it said, it says so again. It is never a shorter wait than the
 countdown, though: a warm-up that finishes
 early is held until `delay` seconds have passed since the press. `/heal` calls

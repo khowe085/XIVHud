@@ -583,6 +583,27 @@ local function new(deps)
     end
   end
 
+  --[[ A send the action service makes itself: a warmed-up piece's use, which
+       is no press of this queue's, the service having a GearSwap hold to keep
+       on the piece until it goes. The service sends it once nothing here is
+       busy, ahead of whatever is held (Kevin, 2026-12-18: "Ring's use
+       first"), and says so here: the bar is busy for it as for a press on its
+       way out, what is held waits behind it, and its packet is the bar's own,
+       which nothing stands aside for. Told of one while something is busy,
+       this keeps the wait it has. ]]
+  function self.own_send()
+    if not self.enabled() or self.busy() then
+      return
+    end
+    bar_sent_at = now()
+    sent_until, sent_left, sent_spell, sent_target = bar_sent_at + LEAVE_BACKSTOP, false, nil, nil
+    --[[ Nothing was busy, so a press still read as going is one whose wait
+         ran out with no packet seen. The bar's last press keeps its answer,
+         though: one let through on a recast nearly up starts no wait, and may
+         be on its way yet. ]]
+    going = nil
+  end
+
   -- A send has been seen leaving the client and nothing has answered it yet.
   local function unanswered()
     return sent_left and running(sent_until)
@@ -1892,6 +1913,17 @@ local function new(deps)
     if cursor ~= nil and cursor.numbers == 0 and clock - cursor.at >= ARROW_BACKSTOP and not deps.arrow_up() then
       note("no arrow for " .. cursor.name)
       cursor = nil
+    end
+  end
+
+  --[[ Ends the waits that are over, ahead of the frame's step, for the action
+       service: it judges a warmed-up piece's use before the step, where a
+       wait a death has ended still read as busy and one that had run out
+       lost its line to the use's own. The step ends them again, to no
+       effect. ]]
+  function self.expire()
+    if self.enabled() then
+      expire()
     end
   end
 

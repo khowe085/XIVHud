@@ -321,7 +321,10 @@ off, every press goes at once and the game decides.
   way when you press it and holds that, unless the best way is gear to put on,
   which has a wait of its own. Every other kind of slot goes at once: chat and
   Windower commands, game screens, job changes, mounts, warps, `draw`,
-  `assist` and enchanted gear.
+  `assist` and enchanted gear. Gear that had to warm up is the one of those
+  that waits for you: if its warm-up ends while you are casting, or in the
+  wait after, its use is not sent into the game's refusal. It goes as soon as
+  you can act, ahead of any press being held.
 - **One press.** Only one press is held, across both bars, and a newer one
   replaces it. A held press is sent once, and not again if the game refuses
   it. Nothing is said in chat when a press is held or dropped.

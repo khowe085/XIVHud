@@ -5946,6 +5946,123 @@ describe("the action queue", function()
     end)
   end)
 
+  --[[ A warmed-up ring's use is the action service's to send, not a press of
+       this queue's: the service keeps a GearSwap hold on the piece until the
+       use goes. It sends it when nothing here is busy, ahead of whatever is
+       held (Kevin, 2026-12-18: "Ring's use first"), and says so here. ]]
+  describe("a send the service makes itself", function()
+    it("keeps the bar busy for the 0.6s a send has to be seen leaving", function()
+      local queue, env = world()
+      queue.own_send()
+      env.now = env.now + 0.59
+      assert.is_true(queue.busy())
+      env.now = env.now + 0.02
+      queue.step()
+      assert.is_false(queue.busy())
+    end)
+
+    it("keeps what is held behind it, to the end of its own lock", function()
+      local queue, env = world()
+      finish_cast(queue)
+      assert.is_true(queue.press(spell(), command()))
+      env.now = env.now + 2.71
+      queue.own_send()
+      assert.is_nil(queue.step())
+      assert.are.equal(command(), queue.held().command)
+      queue.on_outgoing(0x037, "item use")
+      queue.on_action(start_of(9, 4112))
+      queue.on_action(action(5, 4112))
+      env.now = env.now + 0.99
+      assert.is_nil(queue.step())
+      env.now = env.now + 0.02
+      assert.are.equal(command(), queue.step())
+    end)
+
+    it("holds a press made while it is on its way", function()
+      local queue = world()
+      queue.own_send()
+      assert.is_true(queue.press(spell(), command()))
+      assert.are.equal(command(), queue.held().command)
+    end)
+
+    it("is the bar's own: nothing stands aside for its packet", function()
+      local queue, env = world({ mode = "debug" })
+      queue.own_send()
+      queue.on_outgoing(0x037, "item use")
+      assert.is_not_nil(logged(env):find("out item", 1, true), logged(env))
+      assert.is_nil(logged(env):find("standing aside", 1, true), logged(env))
+    end)
+
+    it("forgets a press still read as going, its wait having run out", function()
+      local queue, env = world()
+      assert.is_false(queue.press(spell(), command()))
+      env.now = env.now + 0.61
+      queue.own_send()
+      queue.press(spell(), command())
+      assert.is_not_nil(queue.held(), "held behind the send, not swallowed as going")
+    end)
+
+    --[[ A press let through on a recast nearly up starts no wait until its
+         packet is seen, so nothing reads as busy while it is on its way. A
+         send of the service's own made then must not have the queue forget
+         it, or its repeat would be held and cast again (from review). ]]
+    it("leaves a press of the bar's that is still on its way its answer", function()
+      local queue, env = world()
+      local lunge, typed, id = spell("Sudden Lunge", "t"), 'input /ma "Sudden Lunge" <t>', 692
+      env.recast["Sudden Lunge"] = 0.5
+      assert.is_false(queue.press(lunge, typed))
+      queue.own_send()
+      env.recast["Sudden Lunge"] = 0
+      queue.on_outgoing(0x01A, outgoing_action(MAGIC, id))
+      queue.on_action(start_of(8, id))
+      queue.on_action(action(4, id))
+      env.now = env.now + 1
+      assert.is_true((queue.press(lunge, typed)))
+      assert.is_nil(queue.held(), "its repeat is swallowed in its lock, as any mash is")
+    end)
+
+    -- The service sends only with nothing busy. Told of a send while something
+    -- is, this keeps the wait it has.
+    it("leaves a send still unanswered its wait, where it is told with the bar busy", function()
+      local queue, env = world()
+      queue.on_outgoing(0x01A, outgoing_action(WEAPONSKILL, 42, MOB))
+      env.now = env.now + 1
+      queue.own_send()
+      env.now = env.now + 0.7
+      assert.is_true(queue.busy(), "the two seconds an answer gets, not the 0.6s of a send on its way")
+    end)
+
+    it("does nothing while the queue is off", function()
+      local queue, env = world({ mode = "off" })
+      queue.own_send()
+      env.mode = "on"
+      assert.is_false(queue.busy())
+    end)
+
+    -- The service judges such a send before the frame's step, where a wait a
+    -- death has ended is still standing.
+    describe("asked for ahead of the step", function()
+      it("finds a wait its target's death has ended over, once the waits are settled", function()
+        local queue = world()
+        queue.on_outgoing(0x01A, outgoing_action(WEAPONSKILL, 42, MOB))
+        queue.on_message(fall_message(MOB))
+        assert.is_true(queue.busy(), "nothing ends a wait until it is asked to")
+        queue.expire()
+        assert.is_false(queue.busy())
+      end)
+
+      it("settles nothing while the queue is off", function()
+        local queue, env = world()
+        queue.on_outgoing(0x01A, outgoing_action(WEAPONSKILL, 42, MOB))
+        queue.on_message(fall_message(MOB))
+        env.mode = "off"
+        queue.expire()
+        env.mode = "on"
+        assert.is_true(queue.busy(), "left to the step, which forgets the lot")
+      end)
+    end)
+  end)
+
   --[[ AutoSpellTier's walk is the action service's, and a dep here: asked at
        the two moments a command is settled after its press. ]]
   describe("a lower tier standing in for a spell that cannot go", function()
