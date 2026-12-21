@@ -48,12 +48,14 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
      attacking it would start that pull, where the game's /assist only ever
      targets.
 
-     `/attack <t>` is never sent at the mob already fought: what the game
-     does with it there is untested. The cursor says nothing of which mob
+     `/attack <t>` is not sent at the mob known to be the one fought: what
+     the game does with it there is untested. The cursor says nothing of which mob
      that is - it may rest on a party member being cured - so the mob is kept
      from your own packets and the game's word: the one a melee round of
      yours last landed on, that you last asked to engage or switch to, or
-     that the game moved the fight to after a kill, until the fight ends.
+     that the game moved the fight to after a kill or called too far or out
+     of sight, until the fight ends. While nothing has named it, as after a
+     reload, a press takes the fight to be elsewhere.
 
      So with the cursor elsewhere and the fight on their mob, the press only
      brings the cursor back. With the cursor on their mob already, the press

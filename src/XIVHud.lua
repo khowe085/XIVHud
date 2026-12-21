@@ -1850,7 +1850,9 @@ if not safe_mode and not libraries_error then
        flight" no incoming packet can answer, and the only sight of a macro's
        action or one GearSwap injected. It sees every packet the client sends,
        so the service asks of the id alone, and like the handler above this
-       must return nothing. A packet another addon blocked never left. ]]
+       must return nothing. A packet another addon blocked never left. The
+       service's assist module reads the same packets, for the mob an engage
+       or a switch of yours names. ]]
   windower.register_event(
     "outgoing chunk",
     guard.wrap("outgoing chunk", function(id, original, _modified, _injected, blocked)
