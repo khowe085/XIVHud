@@ -84,6 +84,9 @@ local function world(opts)
       return (env.packet or target_packet)(player, target, index)
     end or nil,
     inject_incoming = function(id, raw)
+      if env.throwing == "inject" then
+        error("cannot inject")
+      end
       env.injected[#env.injected + 1] = { id = id, raw = raw }
     end,
     send_command = function(command)
@@ -164,10 +167,11 @@ describe("an assist press while engaged", function()
     assert.is_not_nil(logged(env):find("<t> never came to " .. MOB, 1, true), logged(env))
   end)
 
-  --[[ What is under the cursor is not always what is being fought, and the
-       addon cannot tell the two apart. Asked, Kevin had the press send
-       nothing there (2026-12-19): what /attack <t> does at the mob already
-       fought is untested, and a mash would repeat it. ]]
+  --[[ What is under the cursor is not always what is being fought. Asked,
+       Kevin had the press send nothing there (2026-12-19): what /attack <t>
+       does at the mob already fought is untested, and a mash would repeat
+       it. Where your own packets say the fight is on another mob the press
+       finishes the switch (below); here nothing says which mob it is on. ]]
   it("sends nothing where the cursor is on that mob already", function()
     local assist, env = world()
     env.by_target.t = { id = MOB }
@@ -187,6 +191,16 @@ describe("an assist press while engaged", function()
   end)
 
   describe("mashed", function()
+    it("sets the cursor once where it is only brought back, too", function()
+      local assist, env = world()
+      assist.on_action({ actor_id = ME, category = 1, targets = { { id = MOB } } })
+      for _ = 1, 3 do
+        assert.is_true(assist.press("Zaon"))
+        env.now = env.now + 0.1
+      end
+      assert.are.equal(1, #env.injected)
+    end)
+
     it("sets the cursor once while it waits for it", function()
       local assist, env = world()
       for _ = 1, 3 do
@@ -424,12 +438,132 @@ describe("an assist press while engaged", function()
       assert.are.same({ "assist: " .. MOB .. " is the mob already fought, no /attack <t>" }, env.log)
     end)
 
+    -- A fight is with a monster, whose id is never under 0x01000000: a
+    -- message that named a player would say nothing of the fight.
+    it("is not told a fight by a message, a swing or a packet that names a player", function()
+      local assist, env = world()
+      assist.on_action(swing(ME, MOB))
+      assist.on_message(message(ME, ZAON, 4))
+      assist.on_action(swing(ME, ZAON))
+      assist.on_outgoing(0x01A, targeting(2, ZAON))
+      nothing_attacked(assist, env)
+    end)
+
+    --[[ With the cursor on their mob already nothing was sent, the addon not
+         knowing whether that was the mob being fought. It knows now, so
+         where the fight is on another mob - a switch the game refused for
+         range - the press finishes the switch (Kevin, 2026-12-20: "Yes,
+         finish it"). On their mob, or with nothing known, it still sends
+         nothing. ]]
+    describe("with the cursor on their mob already", function()
+      local function on_their_mob(fought)
+        local assist, env = world()
+        if fought ~= nil then
+          assist.on_action(swing(ME, fought))
+        end
+        env.by_target.t = { id = MOB }
+        return assist, env
+      end
+
+      it("finishes the switch where your fight is on another mob", function()
+        local assist, env = on_their_mob(SECOND)
+        assert.is_true(assist.press("Zaon"))
+        assert.are.same({ ATTACK }, env.commands)
+        assert.are.same({}, env.injected)
+      end)
+
+      it("sends nothing where your fight is on that mob", function()
+        local assist, env = on_their_mob(MOB)
+        assert.is_true(assist.press("Zaon"))
+        assert.are.same({}, env.commands)
+      end)
+
+      it("sends nothing where nothing says which mob your fight is on", function()
+        local assist, env = on_their_mob(nil)
+        assert.is_true(assist.press("Zaon"))
+        assert.are.same({}, env.commands)
+      end)
+
+      it("finishes it no more than once a second, however it is mashed", function()
+        local assist, env = on_their_mob(SECOND)
+        for _ = 1, 4 do
+          assert.is_true(assist.press("Zaon"))
+          env.now = env.now + 0.3
+        end
+        assert.are.same({ ATTACK }, env.commands, "four presses in 0.9s")
+        env.now = env.now + 0.1
+        assist.press("Zaon")
+        assert.are.same({ ATTACK, ATTACK }, env.commands, "the game having said nothing of the first")
+      end)
+
+      it("sends nothing more once its own switch has left", function()
+        local assist, env = on_their_mob(SECOND)
+        assist.press("Zaon")
+        assist.on_outgoing(0x01A, targeting(15, MOB))
+        env.now = env.now + 2
+        assert.is_true(assist.press("Zaon"))
+        assert.are.same({ ATTACK }, env.commands)
+      end)
+
+      it("does not attack again within a second of the attack a set cursor was owed", function()
+        local assist, env = world()
+        assist.on_action(swing(ME, SECOND))
+        assist.press("Zaon")
+        env.by_target.t = { id = MOB }
+        assist.tick()
+        env.now = env.now + 0.3
+        assert.is_true(assist.press("Zaon"))
+        assert.are.same({ ATTACK }, env.commands)
+      end)
+
+      it("says which mob the fight was on", function()
+        local assist, env = on_their_mob(SECOND)
+        assist.press("Zaon")
+        assert.are.same({
+          "assist while engaged: " .. MOB .. " is under <t>, the fight is on " .. SECOND,
+          "assist: /attack <t> at " .. MOB,
+        }, env.log)
+      end)
+
+      it("says a press swallowed for the attack just sent", function()
+        local assist, env = on_their_mob(SECOND)
+        assist.press("Zaon")
+        env.log = {}
+        assist.press("Zaon")
+        assert.are.same({ "assist while engaged: " .. MOB .. " again, nothing sent" }, env.log)
+      end)
+    end)
+
     it("says so in the debug log", function()
       local assist, env = world()
       assist.on_action(swing(ME, MOB))
       assist.press("Zaon")
       assert.are.same({ "assist while engaged: <t> set to " .. MOB .. ", the mob already fought" }, env.log)
     end)
+  end)
+
+  --[[ A press that cannot switch leaves the game's /assist to go, and with
+       it must go the attack an earlier press was owed: the cursor reaching
+       that first mob late would otherwise attack it (from review). ]]
+  it("forgets an attack owed where a later press finds no mob to switch to", function()
+    local assist, env = world()
+    assist.press("Zaon")
+    env.by_name = {}
+    assert.is_false(assist.press("Zaon"))
+    env.by_target.t = { id = MOB }
+    assist.tick()
+    assert.are.same({}, env.commands)
+  end)
+
+  it("forgets an attack owed where a later press cannot set the cursor", function()
+    local assist, env = world()
+    assist.press("Zaon")
+    env.by_name.Zaon.target_index = SECOND_INDEX
+    env.throwing = "inject"
+    assert.is_false(assist.press("Zaon"))
+    env.by_target.t = { id = MOB }
+    assist.tick()
+    assert.are.same({}, env.commands)
   end)
 
   it("drops the switch where the fight ends before the cursor moves", function()
@@ -626,6 +760,15 @@ describe("an assist press while engaged", function()
       refused(function()
         return nil
       end)
+    end)
+
+    it("says so where the built packet cannot be injected", function()
+      local assist, env = world()
+      env.throwing = "inject"
+      assert.is_false(assist.press("Zaon"))
+      assert.are.same({
+        "assist while engaged: the target packet for " .. MOB .. " could not be injected, sent as it is",
+      }, env.log)
     end)
 
     it("leaves the press as it was where nothing can build one", function()

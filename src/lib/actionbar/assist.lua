@@ -48,22 +48,23 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
      attacking it would start that pull, where the game's /assist only ever
      targets.
 
-     With the cursor on that mob already, nothing is sent (Kevin: "Send
-     nothing"). What is under the cursor is not always what is being fought -
-     a switch the game refused for range leaves the two apart - and the
-     client says nothing of which mob that is, so a press there could only
-     send `/attack <t>` at a mob that may be the one already fought, which
-     nobody has tried and a mash would repeat.
+     `/attack <t>` is never sent at the mob already fought: what the game
+     does with it there is untested. The cursor says nothing of which mob
+     that is - it may rest on a party member being cured - so the mob is kept
+     from your own packets and the game's word: the one a melee round of
+     yours last landed on, that you last asked to engage or switch to, or
+     that the game moved the fight to after a kill, until the fight ends.
 
-     Nor is `/attack <t>` sent at the mob already fought wherever else the
-     cursor is - on a party member being cured, say. That mob is known by
-     your own packets: the one a melee round of yours last landed on, or that
-     you last asked to engage or switch to, until the fight ends. There the
-     press only brings the cursor back. A mob the game moves the fight to
-     itself, after a kill, is known by the message that says so.
+     So with the cursor elsewhere and the fight on their mob, the press only
+     brings the cursor back. With the cursor on their mob already, the press
+     sends `/attack <t>` where the fight is known to be on another mob - a
+     switch the game refused for range - and nothing where it is on that mob
+     or not known (Kevin: "Send nothing", and then, once the fight could be
+     told: "Yes, finish it").
 
      With no mob to switch to, the press is left to the game's own /assist,
-     as it always was, and so is every press made while not engaged.
+     as it always was (Kevin: "Leave it silent"), and so is every press made
+     while not engaged.
 
      Pure: the client reads, the packet builder and the injection arrive as
      deps, with `note` for the queue's debug log.
@@ -75,6 +76,8 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 local ENGAGED = 1
 -- A mob's `spawn_type` for a monster, as Kevin's GearSwap reads it.
 local MONSTER = 16
+-- An id from here up is a monster's, an NPC's or a pet's, never a player's.
+local FIRST_NPC_ID = 0x01000000
 local TARGET_PACKET = 0x058
 -- Where a 0x058 holds whose target it sets and the target (0x04 and 0x08),
 -- as the library defines it and the queue reads the server's own.
@@ -82,9 +85,11 @@ local PLAYER_OFFSET, TARGET_OFFSET = 5, 9
 --[[ How long the cursor is given to read as the mob it was set to. An
      injected packet is the client's within a frame or two, so one that has
      not moved the cursor by now is taken for one that never will. The
-     figure is the author's: a cursor that came later would get no attack,
-     and every press after it would find the mob under the cursor. ]]
+     figure is the author's: a cursor that came later would get no attack. ]]
 local CURSOR_SECONDS = 1
+-- The least time between two attacks at one mob, however the press is
+-- mashed. The author's figure.
+local ATTACK_SECONDS = 1
 local ATTACK = "input /attack <t>"
 local MELEE_ROUND = 1
 -- An outgoing 0x01A holds its target at 0x04 and its category at 0x0A. Two
@@ -133,9 +138,13 @@ end
 
 local function new(deps)
   local self = {}
-  -- The cursor set and its attack owed: { id, at }.
+  -- The cursor set and on its way: { id, at, attack }, `attack` where an
+  -- /attack <t> is owed once it reads as that mob.
   local pending = nil
-  -- The mob you are fighting, by your own packets, or nil where none says.
+  -- The last /attack <t> sent: { id, at }.
+  local attacked = nil
+  -- The mob you are fighting, or nil where nothing has said. Unknown after
+  -- a reload too, until the next packet that names it.
   local fighting = nil
 
   local function note(line)
@@ -220,18 +229,33 @@ local function new(deps)
     return mob
   end
 
-  --[[ Puts the cursor on a mob. A field the library did not know would
-       silently be a zero, which is a packet that clears the cursor: only one
-       seen to carry both ids where the game's own does is injected. ]]
+  --[[ Puts the cursor on a mob, or answers false and why not. A field the
+       library did not know would silently be a zero, which is a packet that
+       clears the cursor: only one seen to carry both ids where the game's
+       own does is injected. ]]
   local function set_cursor(you, mob)
     local built, raw = pcall(deps.target_packet, you.id, mob.id, you.index)
-    if not built or type(raw) ~= "string" or #raw < TARGET_OFFSET + 3 then
-      return false
+    local whole = built and type(raw) == "string" and #raw >= TARGET_OFFSET + 3
+    if not whole or u32(raw, PLAYER_OFFSET) ~= you.id or u32(raw, TARGET_OFFSET) ~= mob.id then
+      return false, ("no target packet for %d"):format(mob.id)
     end
-    if u32(raw, PLAYER_OFFSET) ~= you.id or u32(raw, TARGET_OFFSET) ~= mob.id then
-      return false
+    if not pcall(deps.inject_incoming, TARGET_PACKET, raw) then
+      return false, ("the target packet for %d could not be injected"):format(mob.id)
     end
-    return (pcall(deps.inject_incoming, TARGET_PACKET, raw))
+    return true
+  end
+
+  local function attack(id, how)
+    attacked = { id = id, at = deps.now() }
+    deps.send_command(ATTACK)
+    note(("assist: /attack <t> at %d%s"):format(id, how or ""))
+  end
+
+  --- A fight is with a monster: an id that could be a player's says nothing.
+  local function fight(id)
+    if type(id) == "number" and id >= FIRST_NPC_ID then
+      fighting = id
+    end
   end
 
   --[[ An assist press at that target. Answers whether it was dealt with
@@ -246,6 +270,8 @@ local function new(deps)
     end
     local mob, why = their_mob(target, you)
     if mob == nil then
+      -- The attack an earlier press was owed goes with it.
+      pending = nil
       note(("assist while engaged: %s, sent as it is"):format(why))
       return false
     end
@@ -254,24 +280,29 @@ local function new(deps)
       note(("assist while engaged: %d again, nothing sent"):format(id))
       return true
     end
+    pending = nil
     if cursor() == id then
-      pending = nil
-      note(("assist while engaged: %d is under <t>, nothing sent"):format(id))
+      -- Only a fight known to be on another mob is switched from here.
+      if fighting == nil or fighting == id then
+        note(("assist while engaged: %d is under <t>, nothing sent"):format(id))
+      elseif attacked ~= nil and attacked.id == id and deps.now() - attacked.at < ATTACK_SECONDS then
+        note(("assist while engaged: %d again, nothing sent"):format(id))
+      else
+        note(("assist while engaged: %d is under <t>, the fight is on %d"):format(id, fighting))
+        attack(id)
+      end
       return true
     end
-    if not set_cursor(you, mob) then
-      note(("assist while engaged: no target packet for %d, sent as it is"):format(id))
+    local set, failure = set_cursor(you, mob)
+    if not set then
+      note(("assist while engaged: %s, sent as it is"):format(failure))
       return false
     end
-    -- The cursor had only wandered off the mob being fought: it is back, and
-    -- an attack there is the one thing not to send.
-    if fighting == id then
-      pending = nil
-      note(("assist while engaged: <t> set to %d, the mob already fought"):format(id))
-      return true
-    end
-    pending = { id = id, at = deps.now() }
-    note(("assist while engaged: <t> set to %d"):format(id))
+    -- On the mob already fought the cursor had only wandered off: it is
+    -- brought back, and no attack is owed.
+    local owed = fighting ~= id
+    pending = { id = id, at = deps.now(), attack = owed }
+    note(("assist while engaged: <t> set to %d%s"):format(id, owed and "" or ", the mob already fought"))
     return true
   end
 
@@ -284,8 +315,8 @@ local function new(deps)
       return
     end
     local first, you = act.targets[1], read(deps.get_player)
-    if you ~= nil and act.actor_id == you.id and type(first) == "table" and type(first.id) == "number" then
-      fighting = first.id
+    if you ~= nil and act.actor_id == you.id and type(first) == "table" then
+      fight(first.id)
     end
   end
 
@@ -297,7 +328,7 @@ local function new(deps)
     end
     local low, high = data:byte(OUT_CATEGORY_OFFSET, OUT_CATEGORY_OFFSET + 1)
     if FIGHTS[low + high * 256] then
-      fighting = u32(data, OUT_TARGET_OFFSET)
+      fight(u32(data, OUT_TARGET_OFFSET))
     end
   end
 
@@ -310,7 +341,7 @@ local function new(deps)
     -- The number's top bit is a flag, as the queue reads it.
     local you = FIGHT_MESSAGES[(low + high * 256) % 32768] and read(deps.get_player) or nil
     if you ~= nil and u32(data, MESSAGE_ACTOR_OFFSET) == you.id then
-      fighting = u32(data, MESSAGE_ABOUT_OFFSET)
+      fight(u32(data, MESSAGE_ABOUT_OFFSET))
     end
   end
 
@@ -326,7 +357,7 @@ local function new(deps)
     if pending == nil then
       return
     end
-    local id, waited = pending.id, deps.now() - pending.at
+    local id, owed, waited = pending.id, pending.attack, deps.now() - pending.at
     -- Idle, /attack <t> would start a fight rather than switch one.
     if engaged() == nil then
       pending = nil
@@ -334,11 +365,10 @@ local function new(deps)
     elseif cursor() == id then
       pending = nil
       -- The fight may have come to that mob while the cursor was on its way.
-      if fighting == id then
+      if owed and fighting == id then
         note(("assist: %d is the mob already fought, no /attack <t>"):format(id))
-      else
-        deps.send_command(ATTACK)
-        note(("assist: /attack <t> at %d after %.2fs"):format(id, waited))
+      elseif owed then
+        attack(id, (" after %.2fs"):format(waited))
       end
     elseif waited >= CURSOR_SECONDS then
       pending = nil

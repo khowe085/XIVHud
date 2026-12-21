@@ -2116,9 +2116,9 @@ slot, gesture or bare verb, and ticks once a frame:
 - **`/attack <t>` goes once the cursor reads as that mob**, the game's own command, which switches
   the fight. The cursor is asked every frame for a second and then given up (`<t> never came to
   <id>` in `debug`). Idle by then, nothing is sent: /attack <t> would start a fight. A press made
-  while the cursor is on its way sets nothing again. The second is the author's figure: a cursor
-  that arrived later than that would get no attack, and every press after it would find the mob
-  under the cursor and send nothing.
+  while the cursor is on its way sets nothing again, and one that then finds no mob to switch to,
+  or cannot set the cursor, forgets the attack the first was owed. The second is the author's
+  figure: a cursor that arrived later than that would get no attack.
 - **It is never sent at the mob already fought** (from review). The cursor says nothing of what
   is being fought - it may be on a party member being cured - so that mob is known by your own
   packets: the one a melee round of yours last landed on (`0x028` category 1, off the entry
@@ -2127,35 +2127,42 @@ slot, gesture or bare verb, and ticks once a frame:
   engaged. A mob the game moves the fight to itself is known by its own word: `0x029` message
   234, its pick of your next target after a kill, and messages 4 and 5, its answer to a round
   whose mob is too far or out of sight, each with you as its actor. Each named the mob he was on
-  in a live client (2026-11-22 and 11-24). Where the assisted player's mob is that one, the press
-  only brings the cursor back to it, and the attack owed to a cursor on its way is dropped where
-  the fight has come to that mob meanwhile (`<id> is the mob already fought, no /attack <t>`).
-- **With the cursor on that mob already, nothing is sent** (Kevin, the same day: "Send nothing").
-  What is under the cursor is not always what is being fought - a switch the game refused for
-  range leaves the two apart - and nothing the client reports says which mob that is. A press
-  there could only send `/attack <t>` at a mob that may be the one already fought, which nobody
-  has tried and a mash would repeat. So a switch the game refused is finished with the game's own
-  attack, and a mash after a switch sends nothing more. It was built first to send `/attack <t>`
-  there, on a reading of an earlier answer of his that a review found was the author's own.
+  in a live client (2026-11-22 and 11-24). Only a monster's id counts, one from 0x01000000 up:
+  a message that named a player would say nothing of the fight. Where the assisted player's mob
+  is the one being fought, the press only brings the cursor back to it, and the attack owed to a
+  cursor on its way is dropped where the fight has come to that mob meanwhile (`<id> is the mob
+  already fought, no /attack <t>`). Nothing is known after a reload until the next of those
+  packets comes.
+- **With the cursor on that mob already, `/attack <t>` goes only where the fight is known to be on
+  another mob** (Kevin, 2026-12-19, while the addon could not tell which mob he was fighting:
+  "Send nothing"; and 2026-12-20, once it could: "Yes, finish it"). A switch the game refused for
+  range leaves the cursor on their mob and the fight on the old one, and a press there finishes
+  it. With the fight on their mob, or with nothing yet saying which mob it is on, nothing is
+  sent: `/attack <t>` at the mob already fought is what nobody has tried. No more than one goes
+  at one mob in a second, however the press is mashed, the game having said nothing of the first;
+  that second is the author's figure. It was built first to send `/attack <t>` there whatever the
+  fight, on a reading of an earlier answer of his that a review found was the author's own.
 - **With no mob to switch to, the press is the game's own /assist, as it was**: the player out of
   the client's range, no player, on nothing, or on what is no live monster of your side's. The
   game ignores that while engaged, so the press is still a dead one there. Asked first what a
   press should do where their target cannot be read, he answered "Switch anyway", which this way
-  of switching cannot do: with no mob known there is nothing to put the cursor on. **Open, Kevin's
-  call**: whether such a press should say so in chat, or fall back on the first way he was
-  offered - disengage, /assist and attack again - which needs no read of theirs.
+  of switching cannot do: with no mob known there is nothing to put the cursor on. Asked again
+  with that said - leave it, say why in chat, or fall back on disengage, /assist and attack
+  again - he left it (2026-12-20: "Leave it silent").
 
 Nothing is said in chat. `debug` writes `assist while engaged: <t> set to <id>` and `assist:
-/attack <t> at <id> after <n>s`, `<t> set to <id>, the mob already fought` where the cursor was
-only brought back, `<id> is under <t>, nothing sent` where the cursor was there already, `<id> again, nothing sent` for a press made while the cursor is on its way, `<why>, sent
-as it is` where there was no mob to switch to, and `assist: no longer engaged, <id> left`. The
-queue's line for a `0x058` reads `injected target <id>` where the entry point says the packet was
-injected and `server target <id>` otherwise, so that the addon's own packet is not counted as the
-server's. **Unverified in a live client, all of it**: that `target_index` is what a player's
-cursor is on, and how soon it follows them; that a claim reads as a party member's id; that an
-injected `0x058` moves the cursor while engaged and locked on; that `/attack <t>` switches the
-fight; that your own swings and your engage and switch packets name the mob being fought; and
-that an addon hears its own injected packet. The in-client row is 67 of the queue plan.
+/attack <t> at <id> after <n>s`; `<t> set to <id>, the mob already fought` where the cursor was
+only brought back; `<id> is under <t>, the fight is on <other>` and `assist: /attack <t> at <id>`
+where a switch was finished; `<id> is under <t>, nothing sent`; `<id> again, nothing sent` for a
+press swallowed; `<why>, sent as it is` where there was no mob to switch to or the packet could
+not be built or injected; and `assist: no longer engaged, <id> left`. The queue's line for a
+`0x058` reads `injected target <id>` where the entry point says the packet was injected and
+`server target <id>` otherwise, so that the addon's own packet is not counted as the server's.
+**Unverified in a live client, all of it**: that `target_index` is what a player's cursor is on,
+and how soon it follows them; that a claim reads as a party member's id; that an injected `0x058`
+moves the cursor while engaged and locked on; that `/attack <t>` switches the fight; that your own
+swings and your engage and switch packets name the mob being fought; and that an addon hears its
+own injected packet. The in-client row is 67 of the queue plan.
 
 Quotes now do exactly one thing in the parser: a value that arrives wrapped in
 a MATCHED pair is unwrapped and trimmed (commands.lua's file-local

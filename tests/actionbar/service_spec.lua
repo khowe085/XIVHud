@@ -1005,6 +1005,19 @@ describe("the action service", function()
         assert.are.same({}, env.injected)
       end)
 
+      -- The mob you are fighting is the module's to keep, whatever the queue
+      -- is set to: its packets reach it with the queue off.
+      it("keeps the mob you are fighting with the queue off", function()
+        local service, env = engaged()
+        env.config.queue = "off"
+        service.on_chunk(0x028, "raw", { actor_id = 777, category = 1, targets = { { id = MOB } } })
+        service.fire(SLOT, {})
+        assert.are.equal(1, #env.injected)
+        env.target = { id = MOB }
+        service.tick()
+        assert.are.same({}, env.commands)
+      end)
+
       it("reads the party for whose claim the mob is", function()
         local service, env = engaged()
         env.party = {}

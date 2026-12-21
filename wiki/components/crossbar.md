@@ -1069,16 +1069,17 @@ While you are engaged the game ignores `/assist`, so there the press does the
 work itself: it reads which monster that player is on, puts your cursor on it
 and sends `/attack <t>`, which moves your fight to it. Nothing is said in chat.
 It only does this for a monster your own party or alliance has claimed, so it
-never starts a new fight because that player looked at the next monster. If
-your cursor is on their monster already, nothing is sent. If you are already
-fighting it and your cursor has only wandered off - onto a party member, say -
-the press just brings your cursor back. If the player is too
-far to see, has nothing targeted, or is on something that is not a live monster
-your side has claimed, the press sends the plain `/assist`, which the game
-ignores while you are engaged. To put your cursor there XIVHud tells your own
-game client what the server would have answered an `/assist` with; nothing
-extra is sent to the server. None of this has been watched in a live client
-yet.
+never starts a new fight because that player looked at the next monster. If you
+are already fighting their monster and your cursor has only wandered off - onto
+a party member, say - the press just brings your cursor back. If your cursor is
+on their monster already, the press sends `/attack <t>` only when it knows your
+fight is still on another one (the game refused the switch because you were too
+far, say); otherwise it sends nothing. If the player is too far to see, has
+nothing targeted, or is on something that is not a live monster your side has
+claimed, the press sends the plain `/assist`, which the game ignores while you
+are engaged. To put your cursor there XIVHud tells your own game client what
+the server would have answered an `/assist` with; nothing extra is sent to the
+server. None of this has been watched in a live client yet.
 
 With `//hud queue debug`, `debug.log` keeps a line for each press and what
 pressed it - `assist pressed, hotbar 3:7` for a slot, `assist pressed, a
