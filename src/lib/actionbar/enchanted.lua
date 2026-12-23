@@ -69,6 +69,13 @@ local GIVE_UP_SECONDS = 30
 enchanted.EQUIPPED = 5
 local EQUIPPED = enchanted.EQUIPPED
 
+--- Whether an item is a piece of gear, as against one that is used up. `slots`
+--- PRESENT is what says so, not whether equip_slots can read the shape it came
+--- in.
+function enchanted.is_gear(item)
+  return type(item) == "table" and item.slots ~= nil
+end
+
 --[[ Every equip slot an item can be worn in, lowest first - ring1 (13)
      before ring2 (14), ear1 before ear2.
 
