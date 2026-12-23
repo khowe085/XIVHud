@@ -111,6 +111,8 @@ describe("lib icons", function()
         { id = 0x73FF, dat = "217/21", index = 0x03FF },
         { id = 0x7400, dat = "288/80", index = 0x0000 },
         { id = 0x77FF, dat = "288/80", index = 0x03FF },
+        { id = 0x7800, dat = "387/14", index = 0x0000 },
+        { id = 0x7BFF, dat = "387/14", index = 0x03FF },
         { id = 0xF000, dat = "288/67", index = 0x0000 },
         { id = 0xF1FF, dat = "288/67", index = 0x01FF },
         { id = 0xFFFF, dat = "174/48", index = 0x0000 },
@@ -127,7 +129,7 @@ describe("lib icons", function()
     -- marker on a packet. Neither must send the extractor at a DAT.
     it("has nothing for an id outside every range", function()
       assert.is_nil(icons.locate(0x0000))
-      assert.is_nil(icons.locate(0x7800))
+      assert.is_nil(icons.locate(0x7C00))
       assert.is_nil(icons.locate(0xEFFF))
       assert.is_nil(icons.locate(0xF200))
     end)

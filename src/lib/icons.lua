@@ -97,6 +97,7 @@ local DATS = {
   { min = 0x5A00, max = 0x6FFF, dat = "286/73", first = 0x5A00 }, -- armor 2
   { min = 0x7000, max = 0x73FF, dat = "217/21", first = 0x7000 }, -- maze and basic items
   { min = 0x7400, max = 0x77FF, dat = "288/80", first = 0x7400 }, -- instincts
+  { min = 0x7800, max = 0x7BFF, dat = "387/14", first = 0x7800 }, -- general items 3
   { min = 0xF000, max = 0xF1FF, dat = "288/67", first = 0xF000 }, -- monipulator items
   { min = 0xFFFF, max = 0xFFFF, dat = "174/48", first = 0xFFFF }, -- gil
 }

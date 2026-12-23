@@ -71,6 +71,12 @@ the file `cache/items/<item id>.bmp` in the addon's folder, and load it again. T
 is no command for it: the addon cannot overwrite an image file it is currently
 drawing.
 
+If many icons are garbled or wrong, do the same with the whole `cache/items`
+folder: each icon is read again the next time it is needed. Do not do this while
+chat gives the "game's item data has changed" message above, or the icons that
+still draw correctly go blank too. A blank slot has no file to delete: reload the
+addon to try it again.
+
 ## Commands
 
 Both switches can also be changed with the mouse: `//hud config equipviewer`
