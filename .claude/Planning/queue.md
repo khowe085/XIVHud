@@ -3713,7 +3713,8 @@ The packet itself is the library's: `fields.incoming[0x058]`, "Assist Response",
 builds it and calls `windower.packets.inject_incoming`, as the entry point does. The
 module still checks that the built bytes carry both ids before it injects them.
 
-**Unverified in a live client** (row 67): all of it.
+**Seen once in a live client** (row 67): the log of 2026-12-20 to 12-22, at the end of
+this file, has the one switch. Everything it did not show is unverified still.
 
 ## The log of 2026-12-18 to 12-20 (on `2f4540d`)
 
@@ -3747,3 +3748,60 @@ weaponskills and 2,091 spells, at the least, started with no bar press behind th
   in the seconds the debug log has 16 `no target for Stonega` presses: a bar press at
   `<t>` with nothing under it, after a pull died, is sent as typed. Three more were
   action commands at `<t>` and one a mistyped /tell.
+
+## The log of 2026-12-20 to 12-22 (on `704fe08`)
+
+Headed `SHA-1: 704fe08`; two loads, 2026-12-20 22:26 and 12-21 21:03, each `queue.lua
+89442 bytes`; 14,095 lines to 12-22 20:01, with the chat logs of those days. It is the
+first log with the gear lock (`dfb5069`), the warmed-up use's wait (`6ac7af7`) and the
+engaged assist switch (`9122102`, `4e8d13c`) in it. No error, no crash and no new dump.
+
+**The engaged assist switch ran once** (2026-12-21 23:21:38, row 67(a) and (b)). He was
+engaged on 21000348 with the assisted player on 21000339, and pressed assist five times
+in 1.6s. Seconds from the first press:
+- 0.00 `assist while engaged: <t> set to 21000339`, and at 0.01 `injected target
+  21000339`: the addon hears its own packet, flagged as injected.
+- 0.14 `lock over`: a weaponskill sent from outside the bar had finished 2.29s before
+  the press, so the press came 0.11s before that lock's end.
+- 1.00 the second press, `21000339 again, nothing sent`, and on the same frame the
+  tick's `assist: <t> never came to 21000339`. The cursor had not moved in a second.
+- 1.17 the third press set it again: `<t> set to 21000339`, `injected target 21000339`.
+- 1.33 a swing of his at 21000348, the cursor still on it.
+- 1.34 the fourth press, `again, nothing sent`, and the tick's `assist: /attack <t> at
+  21000339 after 0.17s`: the cursor had come.
+- 1.42 `out switch target 21000339`, the game's own packet for that command.
+- 1.57 the fifth press, `21000339 is under <t>, nothing sent`.
+- 2.21 `server target 21000339` and `out of range of 21000339`, with "The Biune Umbril
+  is out of range." in chat: the fight was on the new mob, which he was too far from.
+- 6.18 that mob fell and the game auto-targeted him back to the first.
+
+Three presses 48s later found 21000346 under the cursor and each sent nothing.
+
+What that settles: the read named a mob his side was fighting; an injected incoming
+`0x058` can move the cursor while engaged; `/attack <t>` switches the fight, by the
+game's own switch packet; and an addon hears its own injection with the event's
+`injected` flag set, so the queue's line told it from the server's. What it leaves:
+- **The first packet did not take.** Why is not known. It was injected inside the last
+  0.11s of a weaponskill's lock, and the one that took was injected with nothing locked;
+  one sample each. The cost was 1.42s and a mash to a switch that could have taken about
+  0.3s: a single press there would have done nothing at all.
+- The second packet took 0.17s, not a frame or two, so the cursor's second of grace is
+  not generous.
+- Not seen: a mob another party had claimed, an unclaimed one, the cursor only brought
+  back, a refused switch finished by a second press (he was out of range after this one,
+  and the mob died before he pressed again).
+
+**The other two changes.**
+- The warmed-up use's wait had no occasion (row 66): three Warp Ring trips (12-21 23:45,
+  12-22 00:17 and 19:59), each with nothing busy as its warm-up ended, and each warped.
+  No `use waits` line was written and no "Unable to use item." followed.
+- The gear lock was applied (row 65): each of those three uses finished as `finish item,
+  lock 2.70s`, where 90 items used up locked 1.00s. He zoned inside each lock, so its
+  length was not tried.
+
+**The bar.** 188 release lines, 180 matched to a send. 163 of a spell: 151 started, 2
+finished, 5 were overtaken, 3 lost their target and 2 were refused - Haste II for range,
+and an Absorb-TP released 2.44s after a weaponskill's finish ("Unable to cast spells at
+this time.", row 62). All 13 of a weaponskill started and the 4 of an ability were taken.
+Standing aside began 369 times and let 29 presses go. 390 assist presses in all, 104
+`out assist` packets.

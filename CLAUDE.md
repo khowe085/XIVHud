@@ -2162,11 +2162,21 @@ press swallowed; `<why>, sent as it is` where there was no mob to switch to or t
 not be built or injected; and `assist: no longer engaged, <id> left`. The queue's line for a
 `0x058` reads `injected target <id>` where the entry point says the packet was injected and
 `server target <id>` otherwise, so that the addon's own packet is not counted as the server's.
-**Unverified in a live client, all of it**: that `target_index` is what a player's cursor is on,
-and how soon it follows them; that a claim reads as a party member's id; that an injected `0x058`
-moves the cursor while engaged and locked on; that `/attack <t>` switches the fight; that your own
-swings and your engage and switch packets name the mob being fought; and that an addon hears its
-own injected packet. The in-client row is 67 of the queue plan.
+**Seen once in a live client** (Kevin's run of 2026-12-21 on `704fe08`, row 67): engaged on one mob
+with the assisted player on another, he pressed assist five times in 1.6s. The first press set
+the cursor, and the addon heard its own packet 0.01s later as `injected target`, but the cursor
+never moved: a second on, the wait was given up (`<t> never came to <id>`). That press came 0.11s
+before the end of the lock of a weaponskill sent from outside the bar, which may be why - one
+sample, and nothing says. The third press set the cursor again, it read as that mob 0.17s later
+and `/attack <t>` went; the game sent `out switch target` 0.08s after it, the server named the mob
+as his target 0.79s on, and the game called it out of range. So the fight moved, 1.42s after the
+first press. The press after the switch found the mob under the cursor and sent nothing, as did
+three more within the minute at another mob. So an injected `0x058` can move the cursor while
+engaged, `/attack <t>` does switch the fight, and an addon hears its own injected packet, flagged
+as one. **Unverified**: why the first packet did not take, and how often one does not; that
+`target_index` is the player's cursor beyond that once, and how soon it follows them; a claim
+that is another party's; the cursor only brought back to the mob already fought; and a refused
+switch finished by a second press. The in-client row is 67 of the queue plan.
 
 Quotes now do exactly one thing in the parser: a value that arrives wrapped in
 a MATCHED pair is unwrapped and trimmed (commands.lua's file-local
