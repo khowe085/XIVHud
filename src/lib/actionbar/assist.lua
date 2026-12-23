@@ -87,21 +87,23 @@ local TARGET_PACKET = 0x058
 -- as the library defines it and the queue reads the server's own.
 local PLAYER_OFFSET, TARGET_OFFSET = 5, 9
 --[[ How long the cursor is given to read as the mob it was set to. The one
-     packet seen to take moved it in 0.17s (Kevin's log of 2026-12-21). The
-     figure is the author's: a cursor that came later would get no attack. ]]
+     time it came, it came 0.17s after a packet (Kevin's log of 2026-12-21).
+     The figure is the author's: a cursor that came later would get no
+     attack. ]]
 local CURSOR_SECONDS = 1
 --[[ How often the packet is injected again while the cursor has not come
      (Kevin, 2026-12-22: "Yes, retry"), timed from the first so that a
      frame's slip does not add up. The first does not always take: in the
-     switch's first live use it moved nothing in a second, where one injected
-     1.17s later did. Why is not known. It came in the last 0.11s of a
-     weaponskill's lock, but the server's own packet moved the cursor inside
-     such a lock four times in the same log, so the packet is simply sent
-     again. ]]
+     switch's first live use it moved nothing in a second, and the cursor
+     came 0.17s after one injected 1.17s later. Why is not known, so the
+     packet is simply sent again. Two leads, one sample each: the first came
+     in the last 0.11s of a weaponskill's lock, and the cursor came in the
+     frame his next melee round landed, so it may be the round that moves it
+     and no packet sent sooner would have. ]]
 local RESEND_SECONDS = 0.25
--- None is sent in the wait's last fifth of a second: the one seen to take
--- needed 0.17s, and a later one could move the cursor after the wait is
--- given up, with no attack to follow it.
+-- None is sent in the wait's last fifth of a second: the cursor came 0.17s
+-- after the one packet it followed, and a later one could move it after the
+-- wait is given up, with no attack to follow it.
 local TAKE_SECONDS = 0.2
 -- The least time between two attacks at one mob, however the press is
 -- mashed. The author's figure.

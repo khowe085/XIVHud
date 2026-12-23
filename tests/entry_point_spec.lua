@@ -952,8 +952,8 @@ describe("entry point", function()
     end)
     --[[ An assist press made while engaged reads who the assisted player is
          on and puts the cursor there (lib/actionbar/assist). Both reads are
-         raw - asked at such a press and before each cursor packet sent
-         again, never per frame - and the packet is the
+         raw - asked at such a press, the mob's again before each cursor
+         packet sent again, never per frame - and the packet is the
          library's to build and the service's to check before it is injected. ]]
     it("reads a mob by name and by index raw, for an assist made while engaged", function()
       boot.mobs_by_name.Zaon = { id = 1001 }

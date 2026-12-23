@@ -2118,12 +2118,12 @@ slot, gesture or bare verb, and ticks once a frame:
   the fight. The cursor is asked every frame for a second and then given up (`<t> never came to
   <id>` in `debug`), and while it has not come the packet is injected again every quarter second
   (Kevin, 2026-12-22: "Yes, retry"; `assist: <t> set to <id> again`): in its first live use the
-  first packet moved nothing in a second, and one injected 1.17s later moved the cursor in 0.17s
+  first packet moved nothing in a second, and the cursor came 0.17s after one injected 1.17s later
   (below). The mob is read again before each such packet, and one that has died, gone or cannot be
   targeted ends the wait with nothing more sent (from review: the cursor would have been pulled
   onto a corpse). They are timed from the first packet, a quarter, a half and three quarters of a
   second on, so that a frame's slip does not cost the third, and none is sent in the wait's last
-  fifth of a second, the one seen to take having needed 0.17s. **Open, Kevin's call**: a target
+  fifth of a second, the cursor having come 0.17s after the one packet it followed. **Open, Kevin's call**: a target
   picked by hand inside that second is taken back by the
   next packet, and the fight with it. Idle by then, nothing is sent: /attack <t> would start a fight. A press made
   while the cursor is on its way sets nothing again, and one that then finds no mob to switch to,
@@ -2176,8 +2176,11 @@ with the assisted player on another, he pressed assist five times in 1.6s. The f
 the cursor, and the addon heard its own packet 0.01s later as `injected target`, but the cursor
 never moved: a second on, the wait was given up (`<t> never came to <id>`). That press came 0.11s
 before the end of the lock of a weaponskill sent from outside the bar - one sample, and nothing
-says that is why: the server's own packet moved his cursor inside such a lock four times in the
-same log. The third press set the cursor again, it read as that mob 0.17s later
+says that is why: the server's own packet moved his cursor inside such a lock at least four times
+in the same log, though each time off a target that had just died, which his was not. The third
+press set the cursor again, it read as that mob 0.17s later - in the frame after his next melee
+round landed on the old mob, his first round since either packet, so it may be the round that
+moves the cursor and not the second packet (one sample) -
 and `/attack <t>` went; the game sent `out switch target` 0.08s after it, the server named the mob
 as his target 0.79s on, and the game called it out of range. So the fight moved, 1.42s after the
 first press. The press after the switch found the mob under the cursor and sent nothing, as did
@@ -2185,7 +2188,9 @@ three more within the minute at another mob. So an injected `0x058` can move the
 engaged, `/attack <t>` does switch the fight, and an addon hears its own injected packet, flagged
 as one. The packet has been injected again every quarter second since (above), which is
 unverified in a live client. **Unverified** besides: why the first packet did not take, and how
-often one does not; that
+often one does not; whether the cursor moves off a live target before the next melee round at all -
+if it does not, sending the packet again changes nothing, and a press more than a second ahead of
+that round gets no `/attack <t>`; that
 `target_index` is the player's cursor beyond that once, and how soon it follows them; a claim
 that is another party's; the cursor only brought back to the mob already fought; and a refused
 switch finished by a second press. The in-client row is 67 of the queue plan.

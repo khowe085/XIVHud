@@ -418,6 +418,20 @@ describe("an assist press while engaged", function()
       assert.are.same({ "assist: the target packet for " .. MOB .. " could not be injected again" }, env.log)
     end)
 
+    -- One that throws has had its quarter second all the same: tried again on
+    -- every frame, it would write a line a frame for half a second.
+    it("tries a packet that threw again a quarter second on, not on the next frame", function()
+      local assist, env = world()
+      assist.press("Zaon")
+      env.throwing = "inject"
+      env.log = {}
+      at(env, assist, 0.25)
+      at(env, assist, 0.26)
+      assert.are.equal(1, #env.log, logged(env))
+      at(env, assist, 0.5)
+      assert.are.equal(2, #env.log, logged(env))
+    end)
+
     it("counts the attack's wait from the first packet, and says each one after it", function()
       local assist, env = world()
       assist.press("Zaon")
