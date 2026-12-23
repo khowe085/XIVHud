@@ -71,11 +71,12 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
      Pure: the client reads, the packet builder and the injection arrive as
      deps, with `note` for the queue's debug log.
 
-     SEEN ONCE in a live client (Kevin's log of 2026-12-21): the packet moved
-     the cursor, `/attack <t>` sent the game's own switch packet and the
-     fight moved - on the second packet, the first having moved nothing.
-     UNVERIFIED: that `target_index` is the player's cursor beyond that once,
-     why a packet does not take, and everything that run did not come to. ]]
+     SEEN TWICE in a live client (Kevin's logs of 2026-12-21 and 12-22): the
+     packet moved the cursor, `/attack <t>` sent the game's own switch packet
+     and the fight moved, each time after a second packet, and a target
+     nobody had claimed was left alone. UNVERIFIED: that `target_index` is
+     the player's cursor beyond those two, why a packet does not take, and
+     everything those runs did not come to. ]]
 
 local ENGAGED = 1
 -- A mob's `spawn_type` for a monster, as Kevin's GearSwap reads it.
@@ -86,24 +87,25 @@ local TARGET_PACKET = 0x058
 -- Where a 0x058 holds whose target it sets and the target (0x04 and 0x08),
 -- as the library defines it and the queue reads the server's own.
 local PLAYER_OFFSET, TARGET_OFFSET = 5, 9
---[[ How long the cursor is given to read as the mob it was set to. The one
-     time it came, it came 0.17s after a packet (Kevin's log of 2026-12-21).
-     The figure is the author's: a cursor that came later would get no
-     attack. ]]
+--[[ How long the cursor is given to read as the mob it was set to. It has
+     come 0.17 and 0.12s after a packet (Kevin's logs of 2026-12-21 and
+     12-22). The figure is the author's: a cursor that came later would get
+     no attack. ]]
 local CURSOR_SECONDS = 1
 --[[ How often the packet is injected again while the cursor has not come
      (Kevin, 2026-12-22: "Yes, retry"), timed from the first so that a
-     frame's slip does not add up. The first does not always take: in the
-     switch's first live use it moved nothing in a second, and the cursor
-     came 0.17s after one injected 1.17s later. Why is not known, so the
-     packet is simply sent again. Two leads, one sample each: the first came
-     in the last 0.11s of a weaponskill's lock, and the cursor came in the
-     frame his next melee round landed, so it may be the round that moves it
-     and no packet sent sooner would have. ]]
+     frame's slip does not add up. No first packet has been seen to move the
+     cursor: in the switch's first live use it moved nothing in a second and
+     the cursor came 0.17s after one injected 1.17s later, and in its second
+     the cursor came 0.37s after the first, 0.12s after the one sent again.
+     Why is not known. The first use's packet came in the last 0.11s of a
+     weaponskill's lock and its cursor in the frame his next melee round
+     landed; in the second nothing was locked and no round landed within
+     three seconds, so the cursor can move with no round behind it. ]]
 local RESEND_SECONDS = 0.25
--- None is sent in the wait's last fifth of a second: the cursor came 0.17s
--- after the one packet it followed, and a later one could move it after the
--- wait is given up, with no attack to follow it.
+-- None is sent in the wait's last fifth of a second: the cursor has come 0.12
+-- and 0.17s after the packet it followed, and a later one could move it after
+-- the wait is given up, with no attack to follow it.
 local TAKE_SECONDS = 0.2
 -- The least time between two attacks at one mob, however the press is
 -- mashed. The author's figure.

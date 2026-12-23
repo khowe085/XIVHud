@@ -752,7 +752,7 @@ start bracket the true lock. Every line is in `debug.log`.
 | 64 | With the queue in `debug`: (a) press a `<t>` nuke slot, and OK a `<stnpc>` one, in the second or two after its mob dies; (b) press one more than three seconds after, the corpse still targeted; (c) cast one at a mob the party kills before the cast begins; (d) press a Raise slot at a player who has just fallen | (a) `swallowed <name>, the target died (<id> fell <n>s ago)`, no `out spell`, and the next press going at once. (b) `out spell`, no `the target died` line, and `no answer to the last send, a spell at <id>` when its cast time and 0.8s have run - or a `start spell` or a `refused`, if the game answers one after all. (c) `out spell`, `fell <id>`, `the target died, no answer to come`, and what was held behind it released there. (d) `out spell` and its `start`, as ever | A spell at a monster that has died (2026-12-11). That a spell pressed at a monster's corpse is not sent, that one already gone stops holding the bar at the death, that a death more than three seconds old ends no wait, and that a Raise is untouched. Whether the game ever answers such a spell - four of four drew nothing - is what (b) would show, and how often a spell is pressed at a corpse that old, which is what the three-second bound on the wait gives up. First run on the build (`da21bbb`, 2026-12-12, DRK in Apollyon, 584 spell starts): none of (a) to (d) came up. No spell was pressed or OK'd at a monster inside three seconds of its `fell` line, and none was sent at one that died before it started; the nine `the target died` swallows and the one `the target died, no answer to come` were all weaponskills. `no answer to the last send, a spell at <id>` was written twice, each at a monster still alive: a Bio II that chat shows refused for range, with no refusal line in the log (02:10:18, after 2.30s), and an Absorb-ACC sent as a Sleep landed (04:09:32, after 2.01s). Second run (`2f4540d`, 2026-12-12, DRK, 418 spell starts): (c) seen once, with nothing held behind it. A held Absorb-STR was released at a lock's end and left at 23:53:34; `fell 16933415` came 0.04s later and `the target died, no answer to come` 0.02s after that, and nothing answered the spell, the fifth of five. The next Absorb-STR left 2.01s after the first, at the mob auto-target had picked, and cast. (a), (b) and (d) did not come up: no spell was pressed or OK'd at a monster inside three seconds of its `fell` line, the two `the target died` swallows being Origin's. `no answer to the last send, a spell at <id>` once, the Absorb-TP sent under a stun (23:45:18, after 2.00s; row 40). The day after (2026-12-13, DRK, 107 spell starts): none of (a) to (d) came up. The one `the target died` swallow was Origin's (row 44), and the one `no answer to the last send, a spell at <id>` a Drain II at a monster still alive, sent 0.06s after the game refused its first send (message 233, "You are ineligible to attack that target.", 12:26:23), which held the bar 3.80s. **(a) seen three times** over 2026-12-13 to 12-18 on `2f4540d`: an Absorb-TP pressed at `<t>` 1.39s after its mob fell (12-13 16:28:17), and at a cursor's OK a Silence 1.02s after (12-16 00:50:07) and a Fire V 1.92s after, which the tier walk had first settled on Fire IV (12-16 22:38:52): each `swallowed <name>, the target died (<id> fell <n>s ago)` and nothing sent. **(c) seven more times**, six of GearSwap's own spells and a Drain II the bar let go: `fell` 0.01 to 0.40s after the spell left, or 0.35s before it, the wait ended at `the target died, no answer to come`, and nothing answered any of them, twelve of twelve now. Nothing was held behind one. (b) and (d) did not come up |
 | 65 | With the queue in `debug`: (a) use an enchanted ring (an Echad, a Caliber or a Facility Ring) or a Wh. Rarab Cap +1, from the bar or from the game's menu, and mash a bar spell or weaponskill through its use and the 2.7s after; (b) use an item that is used up (Echo Drops, a Silent Oil) and do the same; (c) with a spell or weaponskill held in a ring's lock, have a macro or GearSwap use a job ability inside it | (a) `standing aside for item`, `finish item, lock 2.70s`, `hold` lines and no `not held: ..., standing aside` to the lock's end, `release` 2.70s after the finish, `out` at about +2.72 and a `start`, with no `refused, message 17` or `90`. (b) `finish item, lock 1.00s` and, standing aside, the press let go inside that second, as before. (c) `finish ability, lock 0.50s` in the ring's lock's place and the held press released half a second on: whether a `start` follows it or a `refused` | The use of a piece of gear locks as a spell does, and that lock is never stood aside in (2026-12-13). That the items resource marks those pieces with `slots` and a consumable without, which is all the rule reads; that no press is let go inside the lock; and that the spell's 2.7s is long enough: before the change the game refused a send 2.25s after a ring's finish and took one 2.80s after. A macro's spell or ability 2.3 to 2.7s after a ring's use would narrow that bracket, since a bar press is held there and never tests it. (c) is the rule that a newer finish replaces a lock, met by a ring's: should the game take an ability inside a ring's lock while still refusing a spell or a weaponskill there, the release that ability frees is refused, and no log shows either way (from review). No sample over 2026-12-13 to 12-18: every load in that log is `2f4540d` (`queue.lua 86077 bytes`), the build before this one |
 | 66 | With the queue in `debug`: (a) press `warp` with a Warp Ring to equip, and cast a spell so that it finishes a second or two before the warm-up ends; (b) the same with a bar press made in that spell's lock; (c) the same under GearSwap's automatic modes; (d) `//hud queue off` and (a) again | (a) `<ring>'s use waits: lock <n>s` as the count reaches its end and no chat line, then `<ring>'s use goes after <n>s`, `out item` with no `standing aside for item`, `start item` and the zone. (b) the bar press held, and released only after the ring's `finish item, lock 2.70s`. (c) the same, or `warp abandoned - <ring> never found the bar free` 45s after the press. (d) nothing in `debug.log`, which the queue writes only while it is on, and the game's "Unable to use item." in chat, as before | A warmed-up piece's use waits for the bar (2026-12-18). That the use goes on the frame the lock clears and is taken, with the piece still on; that a press held behind it still goes; and under (c) whether the bar ever reads free with GearSwap sending a hair ahead of each lock's end, which is what the give-up is for |
-| 67 | With the queue in `debug` and `//hud assist <name>` naming a party member who is fighting: (a) engaged on another mob and locked on, press assist once; (b) mash it once you are on their mob; (c) press it while they have their cursor on a mob nobody has claimed, and on one another party is fighting; (d) press it while they have nothing targeted, and while they are too far to see; (e) press it while idle; (f) fighting the same mob as they are, target a party member and press it; (g) press it from too far for the game to switch you, walk into range and press it again; (h) press it once, and only once, inside the lock after a weaponskill; (i) press it once, and only once, straight after one of your own melee rounds, with no lock running | (a) `assist while engaged: <t> set to <id>` and, in either order with it, an `injected target <id>` line (the addon hears its own packet), `assist: <t> set to <id> again` each quarter second the cursor has not come, `assist: /attack <t> at <id> after <n>s`, then `out switch target <id>` and a `swing at <id>`: the cursor and the fight are both on their mob. (b) `<id> is under <t>, nothing sent` for each press, and no packet leaves. (c) `assist while engaged: <name>'s target is unclaimed, sent as it is`, or `is not your party's`: the cursor stays where it was and nothing is attacked. (d) `<name> has no target, sent as it is`, or `is not in range`, and nothing happens. (e) `out assist <id>` as before, and no `assist while engaged` line. (f) `assist while engaged: <t> set to <id>, the mob already fought`: the cursor comes back to the mob, no `out switch target` leaves and the fight goes on. (g) the first press as (a), with the game's own line for range and your swings still on the old mob; the second, made once a swing or a range line for the old mob has come, `<id> is under <t>, the fight is on <other>` and `assist: /attack <t> at <id>`, and the fight moves. Made sooner it says `is under <t>, nothing sent`, the addon's own switch packet counting as the fight until then. (h) as (a), with one or more `set to <id> again` lines if the first packet does not take, and the switch inside the second. (i) the same, if a packet can move the cursor by itself; if only a melee round does, `<t> never came to <id>` a second on, the cursor on their mob after your next round with no `/attack <t>` sent, and a second press then saying `<id> is under <t>, the fight is on <other>` and attacking. For every engaged press, read whether the cursor comes in the frame of a `swing at` line for the old mob | The engaged switch has run once (2026-12-21): the read, the packet and `/attack <t>` worked, on the second packet. The packet sent again, the claim check, the cursor only brought back and a refused switch finished are untried |
+| 67 | With the queue in `debug` and `//hud assist <name>` naming a party member who is fighting: (a) engaged on another mob and locked on, press assist once; (b) mash it once you are on their mob; (c) press it while they have their cursor on a mob nobody has claimed, and on one another party is fighting; (d) press it while they have nothing targeted, and while they are too far to see; (e) press it while idle; (f) fighting the same mob as they are, target a party member and press it; (g) press it from too far for the game to switch you, walk into range and press it again; (h) press it once, and only once, inside the lock after a weaponskill; (i) press it once, and only once, straight after one of your own melee rounds, with no lock running | (a) `assist while engaged: <t> set to <id>` and, in either order with it, an `injected target <id>` line (the addon hears its own packet), `assist: <t> set to <id> again` each quarter second the cursor has not come, `assist: /attack <t> at <id> after <n>s`, then `out switch target <id>` and a `swing at <id>`: the cursor and the fight are both on their mob. (b) `<id> is under <t>, nothing sent` for each press, and no packet leaves. (c) `assist while engaged: <name>'s target is unclaimed, sent as it is`, or `is not your party's`: the cursor stays where it was and nothing is attacked. (d) `<name> has no target, sent as it is`, or `is not in range`, and nothing happens. (e) `out assist <id>` as before, and no `assist while engaged` line. (f) `assist while engaged: <t> set to <id>, the mob already fought`: the cursor comes back to the mob, no `out switch target` leaves and the fight goes on. (g) the first press as (a), with the game's own line for range and your swings still on the old mob; the second, made once a swing or a range line for the old mob has come, `<id> is under <t>, the fight is on <other>` and `assist: /attack <t> at <id>`, and the fight moves. Made sooner it says `is under <t>, nothing sent`, the addon's own switch packet counting as the fight until then. (h) as (a), with one or more `set to <id> again` lines if the first packet does not take, and the switch inside the second. (i) the same, if a packet can move the cursor by itself; if only a melee round does, `<t> never came to <id>` a second on, the cursor on their mob after your next round with no `/attack <t>` sent, and a second press then saying `<id> is under <t>, the fight is on <other>` and attacking. For every engaged press, read whether the cursor comes in the frame of a `swing at` line for the old mob | The engaged switch has run twice. 2026-12-21: the read, the packet and `/attack <t>` worked, on a second packet from a second press, 1.42s after the first. 2026-12-22, on `69a0105`: (a) in 0.37s, on the packet sent again a quarter second after the first, with no lock running and no melee round within three seconds, which answers (i) for a mob he was not swinging at; (b) once; (c) six presses at an unclaimed target, each left alone. Both times the cursor came 0.12 and 0.17s after a second packet, and no first packet has been seen to move it. A single press, a press in a lock, another party's claim, the cursor only brought back and a refused switch finished are untried |
 
 ## The finish backstop, bounded (Kevin, 2026-11-06)
 
@@ -3840,3 +3840,96 @@ and an Absorb-TP released 2.44s after a weaponskill's finish ("Unable to cast sp
 this time.", row 62). All 13 of a weaponskill started and the 4 of an ability were taken.
 Standing aside began 369 times and let 29 presses go. 390 assist presses in all, 104
 `out assist` packets.
+
+## The log of 2026-12-22 to 12-23 (on `69a0105`)
+
+Headed `SHA-1: 69a0105`; one load, 2026-12-22 21:03:22, `queue.lua 89585 bytes`, which
+is what git stores for that commit, after 14 lines of the load before it; 13,493 lines
+to 12-23 13:03, with the chat logs of both days. It is the first log with the cursor
+packet sent again (`0a46260`, `fd83020`) in it. No error, no crash and no new dump.
+
+**The engaged assist switch ran once, and went through on the packet sent again**
+(2026-12-22 22:59:51, row 67(a), (b), (c) and (i)). His mob 21000347 fell at 22:59:48,
+the game auto-targeted 21000343 and called it out of range, and the cursor left the
+corpse: a press at `<t>` 0.18s after the auto-target no longer found it there. He swung
+at nothing from that kill to 22:59:56 (chat log: rounds at 22:59:44, :46 and :48, the
+next at :56). Engaged, he pressed assist ten times in 1.9s. Seconds from the seventh:
+- -1.32 to -0.18, six presses, each `assist while engaged: <name>'s target is unclaimed,
+  sent as it is`. No `out assist` left for any, the game ignoring /assist while engaged,
+  and nothing moved.
+- 0.00 the seventh, `assist while engaged: <t> set to 21000341`, and `injected target
+  21000341` on the same frame.
+- 0.18 a press, `21000341 again, nothing sent`.
+- 0.25 the tick's `assist: <t> set to 21000341 again`, and its `injected target
+  21000341`.
+- 0.35 a press, `again, nothing sent`.
+- 0.37 `assist: /attack <t> at 21000341 after 0.37s`: the cursor had come, 0.12s after
+  the second packet.
+- 0.52 `out switch target 21000341`, the game's own packet for that command.
+- 0.55 the tenth press, `21000341 is under <t>, nothing sent`.
+- 1.14 `server target 21000341`.
+- 4.11 `swing at 21000341, <t> 21000341`, his first round on it. It fell 3.64s later.
+
+What that settles:
+- **The packet sent again does its work.** The switch took 0.37s from the press that
+  could make it, where the first took 1.42s and a second press.
+- **The cursor moved with no melee round behind it** (row 67(i)). No round of his landed
+  from 4.0s before that press to 3.7s after the cursor came, no `swing at` and no range
+  line was written between the first packet and the cursor's arrival, nothing was locked
+  (his last finish was 47s before), and the mob the cursor left was alive: auto-targeted
+  3.6s before and fought after. He was not swinging at that mob, though, where on 12-21
+  he was in range of his and mid-fight, so what the round did there is still not known.
+- **Both switches came after a second packet**, 0.17 and 0.12s after it, and no first
+  packet has been seen to move the cursor: none in a second on 12-21, and here the
+  second had gone 0.12s before the cursor came. Two samples. Should the first never
+  take, a second sent sooner than a quarter second would shorten the switch; nothing is
+  changed for it.
+- **A target nobody had claimed was left alone** (row 67(c)), six presses running, and
+  the press 0.18s after the last of them found a mob his side had claimed and switched.
+  The line names no mob, so whether it was the same one, claimed in between, is not
+  known.
+- Not seen: a single press, a press in a lock (row 67(h)), a mob another party had
+  claimed, the cursor only brought back, a refused switch finished by a second press.
+
+Every one of the 10 engaged presses drew its line. The other 617 were made idle (two
+before `assist target set`), with 181 `out assist` packets, 76 of them answered by a
+`server target` within 1.5s.
+
+**The other rows.**
+- Row 66, the warmed-up use's wait: no occasion again. One Warp Ring trip (12-22
+  21:35:52): the use left ten seconds after the press with nothing busy, started 0.80s
+  on and warped. Its `out item` drew no `standing aside for item`, so the packet read
+  as the bar's own, where the food he ate nine minutes later drew one.
+- Row 65, the gear lock: that use finished as `finish item, lock 2.70s`, and the warp
+  took him with nothing sent inside it. The 26 items used up each locked 1.00s (food, Echo Drops, a remedy, holy
+  water, seals and cases); two Cure IVs released 1.03s after one started, and so did
+  two more holy waters sent 1.00s after one.
+- Row 62: of 21 releases 2.42 to 2.44s after a weaponskill's finish one was refused, an
+  Utsusemi: Ichi at 2.44s (message 17, 12-23 01:34:55).
+- Row 64(c): six more spells left at a monster that died before they began, five of
+  GearSwap's Absorb-TPs and a Silence OK'd from the bar 0.53s before its mob fell (12-22
+  23:40:03). Each wait ended at `the target died, no answer to come` and none was
+  answered: eighteen of eighteen. The 14 presses swallowed for a target just dead were
+  all weaponskills.
+- Row 56: a Dread Spikes was counted finished 0.08s ahead of its finish, having taken
+  2.21s where 1.32s was the longest seen (21:47:15), nothing released between the two;
+  and an Absorb-TP's finish never came, its wait going by the 0.45s seen (22:10:41).
+- Rows 48 and 54: Fire V stepped down at an OK eleven times, twice as far as Fire III,
+  and Drain III to Drain II at a release once; `near enough ready, kept` three times,
+  0.13 to 1.43s from ready.
+
+**Addle II, just past the recast grace.** Addle II on one mob and then the next was
+sent at once and lost, four times of four: OK'd 2.2 to 2.4s after an Addle II's finish,
+its recast ended 2.27 or 2.28s past that lock, over the two seconds a recast is waited
+out for (12-22 23:37:40 and 23:49:14, 12-23 00:02:05 and 00:10:14). The game refused
+three for the lock they were sent into ("Unable to cast spells at this time.") and
+GearSwap stopped the other (`Abort: [Addle II] waiting on recast.`, 00:02:05), as it
+did a fifth OK'd with nothing locked 2.25s from ready (00:02:12). Four were cast on a
+second cursor 1.6 to 2.5s later. With the grace at 2.5s all five would have been held
+for the recast. `RECAST_GRACE` is also what the tier walk and the mash rule measure by.
+**Open, Kevin's call.**
+
+**The bar.** 325 release lines, 322 matched to a send. 307 of a spell: 303 started, 2
+finished, 1 was overtaken and 1 refused (the Utsusemi: Ichi above). Of 5 of a
+weaponskill 4 started and an Origin was refused for sight (message 219); all 10 of an
+ability were taken. Standing aside began 287 times and let 28 presses go.

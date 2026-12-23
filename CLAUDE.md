@@ -1048,7 +1048,7 @@ seen once in a live client** (Kevin's run of 2026-12-12 on `2f4540d`, row 64 of 
 held Absorb-STR left 0.04s before the game said its target fell, the wait ended at that line
 (`the target died, no answer to come`), nothing answered the spell, and the next Absorb-STR,
 2.01s after the first, cast at the next mob. Seven more over the five days after, six of GearSwap's own spells and a Drain II the bar had let
-go, and none was answered: twelve of twelve. **Unverified**: a press held behind such a spell and
+go, and none was answered: twelve of twelve. Six more on 2026-12-22, five of GearSwap's own and a Silence OK'd from the bar: eighteen of eighteen. **Unverified**: a press held behind such a spell and
 released at the death, nothing having been held there. A
 target the game has said nothing of reads as alive. **A weaponskill pressed within three
 seconds of the game saying its target fell goes nowhere** (Kevin, 2026-11-16; two seconds
@@ -1200,7 +1200,10 @@ queue's own check later in the same frame, the clock running on between the two,
 go first. **Nor is a press made while a use waits kept behind it** (Kevin, 2026-12-18, asked after
 a review whether a waiting use should hold such a press back: "Leave it"): held, it goes after the
 use, but one the bar lets go - in a lock's last second, while it stands aside - goes at once, and
-the use waits behind whatever comes of it. **Unverified in a live client.** Standing aside itself
+the use waits behind whatever comes of it. **Unverified in a live client**: the four Warp Ring
+trips made on it (2026-12-21 and 12-22) each found the bar free as the warm-up ended, went as
+before and warped, and the last one's packet read as the bar's own, no `standing aside for item`
+following its `out item`. Standing aside itself
 is fixed in XIVHud alone, by
 decision: nothing in GearSwap changes for it and no hook is asked of it (Kevin: "We are
 not modifying gearswap for this addon"). `debug` says `standing aside for <kind>
@@ -1341,7 +1344,7 @@ Resort 2.42s after a weaponskill's finish and Absorb-TP 2.43s after one twice, o
 `da21bbb`): Absorb-TP three times and Meditate once, 2.42 to 2.44s after a weaponskill's
 finish, while all 14 sends 2.51 to 2.78s after one were taken. Three more of 77 in the run
 after that (`2f4540d`): Absorb-TP twice and Dread Spikes, 2.43 and 2.44s after one. Ten of
-299 over the three runs, eight of them spells, and none of 39 the day after (2026-12-13), nor of 74 over the five days after that. One of 42 over 2026-12-18 to 12-20 was: Origin, 2.42s after a finish. Why is not known. **An ability whose finish
+299 over the three runs, eight of them spells, and none of 39 the day after (2026-12-13), nor of 74 over the five days after that. One of 42 over 2026-12-18 to 12-20 was: Origin, 2.42s after a finish. One of 21 on 2026-12-22 and 12-23 was: Utsusemi: Ichi, 2.44s after one. Why is not known. **An ability whose finish
 comes as a category 3 packet locks as a weaponskill**, 2.4s where an ability's is 0.5: Weapon
 Bash did three times in that run and twice in each of the two after it (`finish weaponskill` after `out
 ability Weapon Bash`, row 63), and the game does not lock that long after one: a spell sent 0.23s after a Weapon Bash's finish started (2026-12-14 23:05:02, one sample), so the 2.4s there is longer than the game's own. Nothing is changed for it. `interrupted` takes the spell's 2.7, refused up to +2.23 and accepted down to
@@ -1374,8 +1377,11 @@ session, and an Origin released 1.00s after Echo Drops' finish started. Five mor
 build, his GearSwap's automatic modes sending most of what left (2026-12-13 to 12-18), say the
 same: over twelve uses of a Trizek, an Endorsement or a Facility Ring nine sends 0.20 to 2.21s
 after the finish were refused, an ability among them, and the five from 3.17s on started; after
-an item used up every send from 1.02s on started. **Unverified in a live
-client**, and that the spell's is the right length there: those sends put the game's lock
+an item used up every send from 1.02s on started. **The lock has been applied in a live client
+and not yet tried**: four Warp Ring uses over 2026-12-21 and 12-22 each finished as `finish item,
+lock 2.70s`, where 116 items used up locked 1.00s, and the warp took him before anything was sent
+inside one. That it holds a press,
+and that the spell's is the right length there, are unverified: those sends put the game's lock
 between 2.25 and 2.80s. **`ranged` is unverified**, Selindrile's figure rounded up
 to a second. Mash
 an in-game macro through a lock in `debug` - bar presses are held and never test
@@ -2171,7 +2177,7 @@ press swallowed; `<why>, sent as it is` where there was no mob to switch to or t
 not be built or injected; and `assist: no longer engaged, <id> left`. The queue's line for a
 `0x058` reads `injected target <id>` where the entry point says the packet was injected and
 `server target <id>` otherwise, so that the addon's own packet is not counted as the server's.
-**Seen once in a live client** (Kevin's run of 2026-12-21 on `704fe08`, row 67): engaged on one mob
+**Seen twice in a live client.** The first time (Kevin's run of 2026-12-21 on `704fe08`, row 67): engaged on one mob
 with the assisted player on another, he pressed assist five times in 1.6s. The first press set
 the cursor, and the addon heard its own packet 0.01s later as `injected target`, but the cursor
 never moved: a second on, the wait was given up (`<t> never came to <id>`). That press came 0.11s
@@ -2186,14 +2192,22 @@ as his target 0.79s on, and the game called it out of range. So the fight moved,
 first press. The press after the switch found the mob under the cursor and sent nothing, as did
 three more within the minute at another mob. So an injected `0x058` can move the cursor while
 engaged, `/attack <t>` does switch the fight, and an addon hears its own injected packet, flagged
-as one. The packet has been injected again every quarter second since (above), which is
-unverified in a live client. **Unverified** besides: why the first packet did not take, and how
-often one does not; whether the cursor moves off a live target before the next melee round at all -
-if it does not, sending the packet again changes nothing, and a press more than a second ahead of
-that round gets no `/attack <t>`; that
-`target_index` is the player's cursor beyond that once, and how soon it follows them; a claim
-that is another party's; the cursor only brought back to the mob already fought; and a refused
-switch finished by a second press. The in-client row is 67 of the queue plan.
+as one. The packet has been injected again every quarter second since (above). **The second time
+it went through on the packet sent again** (his run of 2026-12-22 on `69a0105`): engaged on a mob
+the game had auto-targeted and called out of range, he pressed assist ten times in 1.9s. The first
+six found the assisted player's target unclaimed and were left to the game's /assist, which did
+nothing. The seventh set the cursor, the packet went again a quarter second on, the cursor read as
+that mob 0.12s after it and `/attack <t>` went, 0.37s after the press; the game sent `out switch
+target` 0.15s later, the next press found the mob under the cursor and sent nothing, and the server
+named the mob 0.62s after the switch packet. No melee round of his landed within three seconds of it and
+nothing was locked, so a packet moves the cursor off a live target with no round behind it - off
+one he was not swinging at, at least. Both times the cursor came 0.12 and 0.17s after a second
+packet, and no first packet has been seen to move it. **Unverified**: why a first packet does not
+take, and whether one ever does; a single press; that `target_index` is the player's cursor beyond
+those two, and how soon it follows them; whether the six presses' unclaimed target was the mob the
+seventh switched to, the line naming none; a claim that is another party's; the cursor only brought
+back to the mob already fought; and a refused switch finished by a second press. The in-client row
+is 67 of the queue plan.
 
 Quotes now do exactly one thing in the parser: a value that arrives wrapped in
 a MATCHED pair is unwrapped and trimmed (commands.lua's file-local

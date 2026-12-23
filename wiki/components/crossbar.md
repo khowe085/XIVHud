@@ -1079,9 +1079,9 @@ nothing targeted, or is on something that is not a live monster your side has
 claimed, the press sends the plain `/assist`, which the game ignores while you
 are engaged. To put your cursor there XIVHud tells your own game client what
 the server would have answered an `/assist` with; nothing extra is sent to the
-server. It has switched a fight once in a live client (2026-12-21), on its
-second try; it now tries again by itself, which has not been watched there
-yet.
+server. It has switched a fight twice in a live client: on 2026-12-21 on a
+second press, and on 2026-12-22 by trying again by itself, 0.37 seconds after
+the press.
 
 With `//hud queue debug`, `debug.log` keeps a line for each press and what
 pressed it - `assist pressed, hotbar 3:7` for a slot, `assist pressed, a
@@ -1090,9 +1090,9 @@ gesture or a key` for a pad button or a key bound to it, `assist pressed,
 target set: /assist Bob`). An `out assist <id>` line after a press is the game
 acting on it. A press with none after it sent the game nothing: no target was
 set, or the game could not find that player. A pad button bound to `assist`
-and `//hud assist <name>` both worked in a live client while the target was
-kept as a Windower alias; sending `/assist` directly, and the `assist pressed`
-lines, have not been watched there yet.
+and `//hud assist <name>` have both worked in a live client, first with the
+target kept as a Windower alias and, since 2026-11-25, with `/assist` sent
+directly and the `assist pressed` lines written.
 
 `mr` and `warp` count down before they go, and so does the `mount` type
 above - see **Travel counts down** under Extras.
