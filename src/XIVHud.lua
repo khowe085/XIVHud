@@ -929,7 +929,8 @@ local action_service = step("building the action service", function()
     get_player = read_player,
     get_mob_by_target = read_mob_by_target,
     --[[ An assist press made while engaged (lib/actionbar/assist): who the
-         assisted player is on, read raw - at such a press, never per frame -
+         assisted player is on, read raw - at such a press and before each
+         cursor packet it sends again, never per frame -
          and the packet that puts the cursor there, the library's to build and
          the service's to check before it is injected. Injected as INCOMING:
          the client is told, and nothing is sent to the server. The party is

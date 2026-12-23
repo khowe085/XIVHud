@@ -3797,8 +3797,15 @@ game's own switch packet; and an addon hears its own injection with the event's
   the mob is read again before each such packet, and one that has died, gone or cannot
   be targeted ends the wait (`assist: <id> is dead, <t> left where it is`), where the
   packet would have pulled the cursor onto a corpse; no packet is sent in the wait's
-  last quarter second, so that none can move the cursor after the wait is given up; and
-  a packet that cannot be injected again says so. **Open, Kevin's call**: a target he
+  last fifth of a second, so that none can move the cursor after the wait is given up;
+  and a packet that cannot be injected again says so. From its second review: the
+  packets are timed from the first, 0.25, 0.5 and 0.75s on - timed from the one before,
+  each slipped a frame and the third came due past the point where none is sent, so a
+  live client would have had two. And the lock is a weak lead: the server's own `0x058`
+  moved the cursor inside a weaponskill's lock four times in this log (2026-12-20
+  23:44:40, 23:47:55, 23:52:59 and 23:57:43, each within 0.76s of the finish, the old
+  target dead each time, and the next press at `<t>` 0.02 to 0.13s later no longer
+  finding the corpse under it), so row 67(h) may show nothing. **Open, Kevin's call**: a target he
   picks by hand inside that second is taken back by the next packet, and the fight with
   it.
 - Not seen: a mob another party had claimed, an unclaimed one, the cursor only brought

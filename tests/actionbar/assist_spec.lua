@@ -371,15 +371,39 @@ describe("an assist press while engaged", function()
       end, "cannot be targeted")
     end)
 
-    -- The one packet seen to take needed 0.17s: one sent with less than a
-    -- quarter second of the wait left could move the cursor after the wait
-    -- was given up, with no attack to follow it.
-    it("leaves the last quarter second to the packet before it", function()
+    --[[ A frame is never on the dot. Timed from the packet before, each one
+         slipped a frame further and the third came due past the point where
+         none is sent: a live client would have had two, not three (from
+         review). They are timed from the first packet instead. ]]
+    it("sends the third a frame late as readily as on the dot", function()
+      local assist, env = world()
+      assist.press("Zaon")
+      at(env, assist, 0.26)
+      at(env, assist, 0.52)
+      at(env, assist, 0.77)
+      assert.are.equal(4, #env.injected)
+    end)
+
+    it("sends one, not two, after a frame that ran long", function()
+      local assist, env = world()
+      assist.press("Zaon")
+      at(env, assist, 0.6)
+      assert.are.equal(2, #env.injected)
+      at(env, assist, 0.61)
+      assert.are.equal(2, #env.injected, "the packets a quarter and a half second in are one by now")
+      at(env, assist, 0.75)
+      assert.are.equal(3, #env.injected)
+    end)
+
+    -- The one packet seen to take needed 0.17s: one sent in the wait's last
+    -- fifth of a second could move the cursor after the wait was given up,
+    -- with no attack to follow it.
+    it("leaves the wait's last fifth of a second to the packet before it", function()
       local assist, env = world()
       assist.press("Zaon")
       at(env, assist, 0.25)
       at(env, assist, 0.5)
-      at(env, assist, 0.76)
+      at(env, assist, 0.81)
       assert.are.equal(3, #env.injected)
       at(env, assist, 1.01)
       assert.is_not_nil(logged(env):find("<t> never came to " .. MOB, 1, true), logged(env))

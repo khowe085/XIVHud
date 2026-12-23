@@ -1369,8 +1369,9 @@ local function new(deps)
        where that is not known to be yours. One an addon injected is said as
        injected, on the entry point's word: an assist press made while
        engaged injects its own (lib/actionbar/assist), and a line calling
-       that the server's would be false. UNVERIFIED in a live client: when
-       the game sends one, and that an addon hears its own injection. ]]
+       that the server's would be false. An addon does hear its own
+       injection, flagged, 0.01s on (Kevin's log of 2026-12-21). UNVERIFIED in
+       a live client: when the game sends one. ]]
   function self.on_target(data, injected)
     if self.mode() ~= "debug" or type(data) ~= "string" or #data < SET_TARGET_OFFSET + 3 then
       return

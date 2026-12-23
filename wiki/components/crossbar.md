@@ -1079,7 +1079,9 @@ nothing targeted, or is on something that is not a live monster your side has
 claimed, the press sends the plain `/assist`, which the game ignores while you
 are engaged. To put your cursor there XIVHud tells your own game client what
 the server would have answered an `/assist` with; nothing extra is sent to the
-server. None of this has been watched in a live client yet.
+server. It has switched a fight once in a live client (2026-12-21), on its
+second try; it now tries again by itself, which has not been watched there
+yet.
 
 With `//hud queue debug`, `debug.log` keeps a line for each press and what
 pressed it - `assist pressed, hotbar 3:7` for a slot, `assist pressed, a

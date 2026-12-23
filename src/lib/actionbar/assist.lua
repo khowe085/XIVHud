@@ -91,11 +91,18 @@ local PLAYER_OFFSET, TARGET_OFFSET = 5, 9
      figure is the author's: a cursor that came later would get no attack. ]]
 local CURSOR_SECONDS = 1
 --[[ How often the packet is injected again while the cursor has not come
-     (Kevin, 2026-12-22: "Yes, retry"). The first does not always take: in
-     the switch's first live use it moved nothing in a second, where one
-     injected 1.17s later did. Why is not known - it came in the last 0.11s
-     of a weaponskill's lock - so the packet is simply sent again. ]]
+     (Kevin, 2026-12-22: "Yes, retry"), timed from the first so that a
+     frame's slip does not add up. The first does not always take: in the
+     switch's first live use it moved nothing in a second, where one injected
+     1.17s later did. Why is not known. It came in the last 0.11s of a
+     weaponskill's lock, but the server's own packet moved the cursor inside
+     such a lock four times in the same log, so the packet is simply sent
+     again. ]]
 local RESEND_SECONDS = 0.25
+-- None is sent in the wait's last fifth of a second: the one seen to take
+-- needed 0.17s, and a later one could move the cursor after the wait is
+-- given up, with no attack to follow it.
+local TAKE_SECONDS = 0.2
 -- The least time between two attacks at one mob, however the press is
 -- mashed. The author's figure.
 local ATTACK_SECONDS = 1
@@ -147,10 +154,10 @@ end
 
 local function new(deps)
   local self = {}
-  -- The cursor set and on its way: { id, index, at, set_at, attack, packet }.
-  -- `at` is the first packet and `set_at` the last, `packet` what was
-  -- injected, and `attack` whether an /attack <t> is owed once the cursor
-  -- reads as that mob.
+  -- The cursor set and on its way: { id, index, at, sent, attack, packet }.
+  -- `at` is the first packet, `sent` how many quarter seconds have had
+  -- theirs, `packet` what was injected, and `attack` whether an /attack <t>
+  -- is owed once the cursor reads as that mob.
   local pending = nil
   -- The last /attack <t> sent: { id, at }.
   local attacked = nil
@@ -322,7 +329,7 @@ local function new(deps)
     -- On the mob already fought the cursor had only wandered off: it is
     -- brought back, and no attack is owed.
     local owed, now = fighting ~= id, deps.now()
-    pending = { id = id, index = index, at = now, set_at = now, attack = owed, packet = packet }
+    pending = { id = id, index = index, at = now, sent = 1, attack = owed, packet = packet }
     note(("assist while engaged: <t> set to %d%s"):format(id, owed and "" or ", the mob already fought"))
     return true
   end
@@ -396,7 +403,7 @@ local function new(deps)
     elseif waited >= CURSOR_SECONDS then
       pending = nil
       note(("assist: <t> never came to %d"):format(id))
-    elseif now - pending.set_at >= RESEND_SECONDS and waited <= CURSOR_SECONDS - RESEND_SECONDS then
+    elseif waited >= pending.sent * RESEND_SECONDS and waited <= CURSOR_SECONDS - TAKE_SECONDS then
       --[[ The packet again, with as long to take as the one seen to. The mob
            is read again first: it was a live monster at the press, and one
            that has died since would have the cursor pulled onto its corpse. ]]
@@ -407,7 +414,8 @@ local function new(deps)
         note(("assist: %d %s, <t> left where it is"):format(id, why))
         return
       end
-      pending.set_at = now
+      -- A frame that ran long has one packet for the quarters it ran over.
+      pending.sent = math.floor(waited / RESEND_SECONDS) + 1
       -- One that throws is one that did not take: the wait goes on.
       if pcall(deps.inject_incoming, TARGET_PACKET, pending.packet) then
         note(("assist: <t> set to %d again"):format(id))
