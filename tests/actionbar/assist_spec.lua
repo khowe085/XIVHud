@@ -201,7 +201,7 @@ describe("an assist press while engaged", function()
       assert.are.equal(1, #env.injected)
     end)
 
-    it("sets the cursor once while it waits for it", function()
+    it("sets nothing again for a press made while it waits", function()
       local assist, env = world()
       for _ = 1, 3 do
         assert.is_true(assist.press("Zaon"))
@@ -222,6 +222,189 @@ describe("an assist press while engaged", function()
       end
       assert.are.same({ ATTACK }, env.commands)
       assert.are.equal(1, #env.injected)
+    end)
+  end)
+
+  --[[ The first packet does not always take: in the switch's first live use
+       it moved nothing in a second, and the one sent 1.17s later moved the
+       cursor in 0.17s (Kevin's log of 2026-12-21). So while the cursor has
+       not come the packet is injected again every quarter second, inside the
+       same second (Kevin, 2026-12-22: "Yes, retry"). ]]
+  describe("while the cursor has not come", function()
+    local function at(env, assist, seconds)
+      env.now = 100 + seconds
+      assist.tick()
+    end
+
+    it("sets it again every quarter second", function()
+      local assist, env = world()
+      assist.press("Zaon")
+      at(env, assist, 0.24)
+      assert.are.equal(1, #env.injected)
+      at(env, assist, 0.25)
+      assert.are.equal(2, #env.injected)
+      assert.are.equal(env.injected[1].raw, env.injected[2].raw, "the same packet")
+      at(env, assist, 0.49)
+      assert.are.equal(2, #env.injected)
+      at(env, assist, 0.5)
+      at(env, assist, 0.75)
+      assert.are.equal(4, #env.injected)
+      assert.are.same({}, env.commands)
+    end)
+
+    it("stops once the cursor reads as that mob, and attacks", function()
+      local assist, env = world()
+      assist.press("Zaon")
+      at(env, assist, 0.25)
+      env.by_target.t = { id = MOB }
+      at(env, assist, 0.42)
+      assert.are.same({ ATTACK }, env.commands)
+      at(env, assist, 0.75)
+      at(env, assist, 1.5)
+      assert.are.equal(2, #env.injected)
+    end)
+
+    it("gives up at the second as before, and sets nothing after it", function()
+      local assist, env = world()
+      assist.press("Zaon")
+      for _, seconds in ipairs({ 0.25, 0.5, 0.75, 1.01, 1.25, 1.5 }) do
+        at(env, assist, seconds)
+      end
+      assert.are.equal(4, #env.injected)
+      assert.is_not_nil(logged(env):find("<t> never came to " .. MOB, 1, true), logged(env))
+      env.by_target.t = { id = MOB }
+      assist.tick()
+      assert.are.same({}, env.commands)
+    end)
+
+    it("keeps its own clock through a mash", function()
+      local assist, env = world()
+      assist.press("Zaon")
+      env.now = 100.125
+      assert.is_true(assist.press("Zaon"))
+      assert.are.equal(1, #env.injected)
+      at(env, assist, 0.25)
+      assert.are.equal(2, #env.injected, "a quarter second from the packet, not from the press")
+    end)
+
+    it("sets the newer mob again where the assisted player has moved on", function()
+      local assist, env = world()
+      assist.press("Zaon")
+      env.now = 100.25
+      env.by_name.Zaon.target_index = SECOND_INDEX
+      assist.press("Zaon")
+      at(env, assist, 0.49)
+      assert.are.equal(2, #env.injected)
+      at(env, assist, 0.5)
+      assert.are.equal(3, #env.injected)
+      assert.are.equal(SECOND, id_at(env.injected[3].raw, 9))
+    end)
+
+    it("brings the cursor back the same way, with no attack owed", function()
+      local assist, env = world()
+      assist.on_action({ actor_id = ME, category = 1, targets = { { id = MOB } } })
+      assist.press("Zaon")
+      at(env, assist, 0.25)
+      assert.are.equal(2, #env.injected)
+      env.by_target.t = { id = MOB }
+      at(env, assist, 0.3)
+      assert.are.same({}, env.commands)
+    end)
+
+    it("sets nothing again once the fight is over", function()
+      local assist, env = world()
+      assist.press("Zaon")
+      env.player.status = 0
+      at(env, assist, 0.25)
+      at(env, assist, 0.5)
+      assert.are.equal(1, #env.injected)
+    end)
+
+    it("is not thrown by a packet that cannot be injected again", function()
+      local assist, env = world()
+      assist.press("Zaon")
+      env.throwing = "inject"
+      assert.has_no.errors(function()
+        at(env, assist, 0.25)
+      end)
+      env.throwing = nil
+      env.by_target.t = { id = MOB }
+      at(env, assist, 0.3)
+      assert.are.same({ ATTACK }, env.commands, "the wait goes on")
+    end)
+
+    --[[ Every packet until now went straight after the mob was read as one
+         to switch to. One sent a quarter second on needs that answer again:
+         the mob may have died meanwhile, and the packet would pull the
+         cursor onto its corpse (from review). ]]
+    local function given_up_for(change, why)
+      local assist, env = world()
+      assist.press("Zaon")
+      change(env)
+      env.log = {}
+      at(env, assist, 0.25)
+      assert.are.equal(1, #env.injected, why)
+      assert.are.same({ "assist: " .. MOB .. " " .. why .. ", <t> left where it is" }, env.log)
+      env.by_target.t = { id = MOB }
+      at(env, assist, 0.3)
+      assert.are.same({}, env.commands, "the attack owed goes with it")
+    end
+
+    it("sets nothing again once the mob has fallen", function()
+      given_up_for(function(env)
+        env.by_index[MOB_INDEX].hpp = 0
+      end, "is dead")
+    end)
+
+    it("sets nothing again once the client no longer holds the mob", function()
+      given_up_for(function(env)
+        env.by_index[MOB_INDEX] = nil
+      end, "is not in range")
+      given_up_for(function(env)
+        env.by_index[MOB_INDEX] = monster(SECOND, MOB_INDEX)
+      end, "is not in range")
+    end)
+
+    it("sets nothing again once the mob cannot be targeted", function()
+      given_up_for(function(env)
+        env.by_index[MOB_INDEX].valid_target = false
+      end, "cannot be targeted")
+    end)
+
+    -- The one packet seen to take needed 0.17s: one sent with less than a
+    -- quarter second of the wait left could move the cursor after the wait
+    -- was given up, with no attack to follow it.
+    it("leaves the last quarter second to the packet before it", function()
+      local assist, env = world()
+      assist.press("Zaon")
+      at(env, assist, 0.25)
+      at(env, assist, 0.5)
+      at(env, assist, 0.76)
+      assert.are.equal(3, #env.injected)
+      at(env, assist, 1.01)
+      assert.is_not_nil(logged(env):find("<t> never came to " .. MOB, 1, true), logged(env))
+    end)
+
+    it("says so where the packet cannot be injected again", function()
+      local assist, env = world()
+      assist.press("Zaon")
+      env.throwing = "inject"
+      env.log = {}
+      at(env, assist, 0.25)
+      assert.are.same({ "assist: the target packet for " .. MOB .. " could not be injected again" }, env.log)
+    end)
+
+    it("counts the attack's wait from the first packet, and says each one after it", function()
+      local assist, env = world()
+      assist.press("Zaon")
+      at(env, assist, 0.25)
+      env.by_target.t = { id = MOB }
+      at(env, assist, 0.42)
+      assert.are.same({
+        "assist while engaged: <t> set to " .. MOB,
+        "assist: <t> set to " .. MOB .. " again",
+        "assist: /attack <t> at " .. MOB .. " after 0.42s",
+      }, env.log)
     end)
   end)
 

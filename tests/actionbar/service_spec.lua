@@ -1018,6 +1018,17 @@ describe("the action service", function()
         assert.are.same({}, env.commands)
       end)
 
+      it("sets the cursor again on its own frame clock, where the first packet did not take", function()
+        local service, env = engaged()
+        service.fire(SLOT, {})
+        env.now = 0.24
+        service.tick()
+        assert.are.equal(1, #env.injected)
+        env.now = 0.25
+        service.tick()
+        assert.are.equal(2, #env.injected)
+      end)
+
       it("reads the party for whose claim the mob is", function()
         local service, env = engaged()
         env.party = {}

@@ -71,9 +71,11 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
      Pure: the client reads, the packet builder and the injection arrive as
      deps, with `note` for the queue's debug log.
 
-     UNVERIFIED in a live client, all of it: that `target_index` is what the
-     player's cursor is on, that an injected 0x058 moves the cursor while
-     engaged and locked on, and that `/attack <t>` switches the fight. ]]
+     SEEN ONCE in a live client (Kevin's log of 2026-12-21): the packet moved
+     the cursor, `/attack <t>` sent the game's own switch packet and the
+     fight moved - on the second packet, the first having moved nothing.
+     UNVERIFIED: that `target_index` is the player's cursor beyond that once,
+     why a packet does not take, and everything that run did not come to. ]]
 
 local ENGAGED = 1
 -- A mob's `spawn_type` for a monster, as Kevin's GearSwap reads it.
@@ -84,11 +86,16 @@ local TARGET_PACKET = 0x058
 -- Where a 0x058 holds whose target it sets and the target (0x04 and 0x08),
 -- as the library defines it and the queue reads the server's own.
 local PLAYER_OFFSET, TARGET_OFFSET = 5, 9
---[[ How long the cursor is given to read as the mob it was set to. An
-     injected packet is the client's within a frame or two, so one that has
-     not moved the cursor by now is taken for one that never will. The
+--[[ How long the cursor is given to read as the mob it was set to. The one
+     packet seen to take moved it in 0.17s (Kevin's log of 2026-12-21). The
      figure is the author's: a cursor that came later would get no attack. ]]
 local CURSOR_SECONDS = 1
+--[[ How often the packet is injected again while the cursor has not come
+     (Kevin, 2026-12-22: "Yes, retry"). The first does not always take: in
+     the switch's first live use it moved nothing in a second, where one
+     injected 1.17s later did. Why is not known - it came in the last 0.11s
+     of a weaponskill's lock - so the packet is simply sent again. ]]
+local RESEND_SECONDS = 0.25
 -- The least time between two attacks at one mob, however the press is
 -- mashed. The author's figure.
 local ATTACK_SECONDS = 1
@@ -140,8 +147,10 @@ end
 
 local function new(deps)
   local self = {}
-  -- The cursor set and on its way: { id, at, attack }, `attack` where an
-  -- /attack <t> is owed once it reads as that mob.
+  -- The cursor set and on its way: { id, index, at, set_at, attack, packet }.
+  -- `at` is the first packet and `set_at` the last, `packet` what was
+  -- injected, and `attack` whether an /attack <t> is owed once the cursor
+  -- reads as that mob.
   local pending = nil
   -- The last /attack <t> sent: { id, at }.
   local attacked = nil
@@ -193,6 +202,23 @@ local function new(deps)
     return false
   end
 
+  --- Why a mob is none the cursor can be put on, or nil for a live monster.
+  local function unfit(mob)
+    if mob == nil or type(mob.id) ~= "number" then
+      return "is not in range"
+    end
+    if mob.spawn_type ~= MONSTER then
+      return "is no monster"
+    end
+    if mob.hpp == 0 then
+      return "is dead"
+    end
+    if mob.valid_target == false then
+      return "cannot be targeted"
+    end
+    return nil
+  end
+
   --- The mob to switch to: the live monster the assisted player is on, where
   --- your side has claimed it. Nil and why, where there is none.
   local function their_mob(target, you)
@@ -209,17 +235,9 @@ local function new(deps)
       return nil, target .. " has no target"
     end
     local mob = read(deps.get_mob_by_index, index)
-    if mob == nil or type(mob.id) ~= "number" then
-      return nil, target .. "'s target is not in range"
-    end
-    if mob.spawn_type ~= MONSTER then
-      return nil, target .. "'s target is no monster"
-    end
-    if mob.hpp == 0 then
-      return nil, target .. "'s target is dead"
-    end
-    if mob.valid_target == false then
-      return nil, target .. "'s target cannot be targeted"
+    local why = unfit(mob)
+    if why ~= nil then
+      return nil, target .. "'s target " .. why
     end
     local claim = mob.claim_id
     if type(claim) ~= "number" or claim == 0 then
@@ -228,23 +246,24 @@ local function new(deps)
     if not ours(claim, you) then
       return nil, target .. "'s target is not your party's"
     end
-    return mob
+    return mob, nil, index
   end
 
-  --[[ Puts the cursor on a mob, or answers false and why not. A field the
-       library did not know would silently be a zero, which is a packet that
-       clears the cursor: only one seen to carry both ids where the game's
-       own does is injected. ]]
+  --[[ Puts the cursor on a mob and answers the packet that did, for the tick
+       to inject again, or nil and why not. A field the library did not know
+       would silently be a zero, which is a packet that clears the cursor:
+       only one seen to carry both ids where the game's own does is
+       injected. ]]
   local function set_cursor(you, mob)
     local built, raw = pcall(deps.target_packet, you.id, mob.id, you.index)
     local whole = built and type(raw) == "string" and #raw >= TARGET_OFFSET + 3
     if not whole or u32(raw, PLAYER_OFFSET) ~= you.id or u32(raw, TARGET_OFFSET) ~= mob.id then
-      return false, ("no target packet for %d"):format(mob.id)
+      return nil, ("no target packet for %d"):format(mob.id)
     end
     if not pcall(deps.inject_incoming, TARGET_PACKET, raw) then
-      return false, ("the target packet for %d could not be injected"):format(mob.id)
+      return nil, ("the target packet for %d could not be injected"):format(mob.id)
     end
-    return true
+    return raw
   end
 
   local function attack(id, how)
@@ -270,7 +289,7 @@ local function new(deps)
     if you == nil then
       return false
     end
-    local mob, why = their_mob(target, you)
+    local mob, why, index = their_mob(target, you)
     if mob == nil then
       -- The attack an earlier press was owed goes with it.
       pending = nil
@@ -295,15 +314,15 @@ local function new(deps)
       end
       return true
     end
-    local set, failure = set_cursor(you, mob)
-    if not set then
+    local packet, failure = set_cursor(you, mob)
+    if packet == nil then
       note(("assist while engaged: %s, sent as it is"):format(failure))
       return false
     end
     -- On the mob already fought the cursor had only wandered off: it is
     -- brought back, and no attack is owed.
-    local owed = fighting ~= id
-    pending = { id = id, at = deps.now(), attack = owed }
+    local owed, now = fighting ~= id, deps.now()
+    pending = { id = id, index = index, at = now, set_at = now, attack = owed, packet = packet }
     note(("assist while engaged: <t> set to %d%s"):format(id, owed and "" or ", the mob already fought"))
     return true
   end
@@ -354,12 +373,14 @@ local function new(deps)
     end
   end
 
-  --- Once per frame: the attack a set cursor is owed, once it reads as set.
+  --- Once per frame: the attack a set cursor is owed, once it reads as set,
+  --- and the packet again while it does not.
   function self.tick()
     if pending == nil then
       return
     end
-    local id, owed, waited = pending.id, pending.attack, deps.now() - pending.at
+    local now = deps.now()
+    local id, owed, waited = pending.id, pending.attack, now - pending.at
     -- Idle, /attack <t> would start a fight rather than switch one.
     if engaged() == nil then
       pending = nil
@@ -375,6 +396,24 @@ local function new(deps)
     elseif waited >= CURSOR_SECONDS then
       pending = nil
       note(("assist: <t> never came to %d"):format(id))
+    elseif now - pending.set_at >= RESEND_SECONDS and waited <= CURSOR_SECONDS - RESEND_SECONDS then
+      --[[ The packet again, with as long to take as the one seen to. The mob
+           is read again first: it was a live monster at the press, and one
+           that has died since would have the cursor pulled onto its corpse. ]]
+      local mob = read(deps.get_mob_by_index, pending.index)
+      local why = unfit(mob) or (mob.id ~= id and "is not in range" or nil)
+      if why ~= nil then
+        pending = nil
+        note(("assist: %d %s, <t> left where it is"):format(id, why))
+        return
+      end
+      pending.set_at = now
+      -- One that throws is one that did not take: the wait goes on.
+      if pcall(deps.inject_incoming, TARGET_PACKET, pending.packet) then
+        note(("assist: <t> set to %d again"):format(id))
+      else
+        note(("assist: the target packet for %d could not be injected again"):format(id))
+      end
     end
   end
 

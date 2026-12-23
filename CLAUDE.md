@@ -2095,8 +2095,8 @@ slot, gesture or bare verb, and ticks once a frame:
   the outgoing `0x015` each client sends does too, so it is taken for what that player's cursor
   is on, as the server last passed it on. The mob at that index must be a live monster:
   `spawn_type` 16, as Kevin's GearSwap reads one, `hpp` above 0 and not `valid_target = false`.
-  Both reads are raw (`get_mob_by_name`, `get_mob_by_index`), asked at such a press and never per
-  frame.
+  Both reads are raw (`get_mob_by_name`, `get_mob_by_index`), asked at such a press, the second
+  again before each packet sent again, and never per frame.
 - **Only a mob your own party or alliance has claimed is switched to** (Kevin, 2026-12-19, asked
   after a review: "Only my party's mob"). The assisted player's cursor may be on a mob nobody is
   fighting - a tank looking at the next one - and `/attack <t>` there would start that pull, where
@@ -2116,7 +2116,14 @@ slot, gesture or bare verb, and ticks once a frame:
   engaged press is the old press.
 - **`/attack <t>` goes once the cursor reads as that mob**, the game's own command, which switches
   the fight. The cursor is asked every frame for a second and then given up (`<t> never came to
-  <id>` in `debug`). Idle by then, nothing is sent: /attack <t> would start a fight. A press made
+  <id>` in `debug`), and while it has not come the packet is injected again every quarter second
+  (Kevin, 2026-12-22: "Yes, retry"; `assist: <t> set to <id> again`): in its first live use the
+  first packet moved nothing in a second, and one injected 1.17s later moved the cursor in 0.17s
+  (below). The mob is read again before each such packet, and one that has died, gone or cannot be
+  targeted ends the wait with nothing more sent (from review: the cursor would have been pulled
+  onto a corpse); none is sent in the wait's last quarter second, which is the one before's to
+  take in. **Open, Kevin's call**: a target picked by hand inside that second is taken back by the
+  next packet, and the fight with it. Idle by then, nothing is sent: /attack <t> would start a fight. A press made
   while the cursor is on its way sets nothing again, and one that then finds no mob to switch to,
   or cannot set the cursor, forgets the attack the first was owed. The second is the author's
   figure: a cursor that arrived later than that would get no attack.
@@ -2173,7 +2180,9 @@ as his target 0.79s on, and the game called it out of range. So the fight moved,
 first press. The press after the switch found the mob under the cursor and sent nothing, as did
 three more within the minute at another mob. So an injected `0x058` can move the cursor while
 engaged, `/attack <t>` does switch the fight, and an addon hears its own injected packet, flagged
-as one. **Unverified**: why the first packet did not take, and how often one does not; that
+as one. The packet has been injected again every quarter second since (above), which is
+unverified in a live client. **Unverified** besides: why the first packet did not take, and how
+often one does not; that
 `target_index` is the player's cursor beyond that once, and how soon it follows them; a claim
 that is another party's; the cursor only brought back to the mob already fought; and a refused
 switch finished by a second press. The in-client row is 67 of the queue plan.
