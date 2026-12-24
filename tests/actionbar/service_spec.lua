@@ -2621,10 +2621,10 @@ describe("the action service", function()
       assert.are.equal(CURE_COMMAND, service.queue.held().command)
     end)
 
-    it("leaves a spell whose recast outlasts the lock by more than two seconds to the game", function()
+    it("leaves a spell whose recast outlasts the lock by more than 2.5 seconds to the game", function()
       local service, env = queued()
       finish_cast(service)
-      env.spell_recasts[1] = 300
+      env.spell_recasts[1] = 330
       service.fire(CURE, {})
       assert.are.same({ CURE_COMMAND }, env.commands)
     end)
@@ -2638,17 +2638,17 @@ describe("the action service", function()
       assert.is_not_nil(service.queue.held())
     end)
 
-    it("leaves an ability whose recast outlasts the lock by more than two seconds to the game", function()
+    it("leaves an ability whose recast outlasts the lock by more than 2.5 seconds to the game", function()
       local service, env = queued()
       finish_cast(service)
-      env.ability_recasts[5] = 5
+      env.ability_recasts[5] = 5.5
       service.fire({ type = "ja", action = "Provoke", target = "t" }, {})
       assert.are.same({ 'input /ja "Provoke" <t>' }, env.commands)
     end)
 
-    it("holds an ability two seconds or less from ready with nothing busy, and sends it when it is", function()
+    it("holds an ability 2.5 seconds or less from ready with nothing busy, and sends it when it is", function()
       local service, env = queued()
-      env.ability_recasts[5] = 2
+      env.ability_recasts[5] = 2.5
       service.fire({ type = "ja", action = "Provoke", target = "t" }, {})
       assert.are.same({}, env.commands)
       assert.is_not_nil(service.queue.held())
@@ -2834,7 +2834,7 @@ describe("the action service", function()
       it("leaves a rung on its recast to the game, as any slot of it", function()
         local service, env = queued()
         knows_invisible(env)
-        env.spell_recasts[136] = 300
+        env.spell_recasts[136] = 330
         finish_cast(service)
         service.fire(INVISIBLE)
         assert.are.same({ INVISIBLE_LINE }, env.commands)
@@ -3037,16 +3037,16 @@ describe("the action service", function()
         assert.are.same({ 'input /ma "Fire IV" <t>' }, env.commands)
       end)
 
-      it("sends a spell two seconds or less from ready as it was pressed, with the queue off", function()
+      it("sends a spell 2.5 seconds or less from ready as it was pressed, with the queue off", function()
         local service, env = tiered("off")
-        env.spell_recasts[148] = 2 * SECONDS
+        env.spell_recasts[148] = 2.5 * SECONDS
         service.fire(FIRE_V, {})
         assert.are.same({ 'input /ma "Fire V" <t>' }, env.commands)
       end)
 
-      it("holds a spell two seconds or less from ready for its recast, and sends it as pressed", function()
+      it("holds a spell 2.5 seconds or less from ready for its recast, and sends it as pressed", function()
         local service, env = tiered("on")
-        env.spell_recasts[148] = 2 * SECONDS
+        env.spell_recasts[148] = 2.5 * SECONDS
         service.fire(FIRE_V, {})
         assert.are.same({}, env.commands)
         assert.are.equal('input /ma "Fire V" <t>', service.queue.held().command)

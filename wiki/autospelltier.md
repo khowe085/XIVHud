@@ -36,7 +36,7 @@ After the date, the time and the queue's own clock, it reads left to right:
 4. **What it settled on:** `down to <tier>`; `no tier under it can go`, where
    the spell you pressed is sent as it was, or dropped if the queue was
    holding it; or `near enough ready, kept`, where its cooldown was running
-   but inside the two seconds that are waited for.
+   but inside the 2.5 seconds that are waited for.
 
 A tiered spell that was ready when you pressed it writes nothing.
 

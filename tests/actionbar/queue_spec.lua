@@ -418,7 +418,7 @@ describe("the action queue", function()
          the client, and each cost a second press. Thirteen of thirteen with
          0.73s or less left went and started (Kevin's logs, 2026-11-24 and 11-25). ]]
     describe("on its own recast", function()
-      it("is held where the recast is under two seconds off", function()
+      it("is held where the recast is under 2.5 seconds off", function()
         local queue, env = world()
         env.recast.Cure = 1.03
         assert.is_true((queue.press(spell("Cure"), command("Cure"))))
@@ -453,16 +453,16 @@ describe("the action queue", function()
         assert.are.equal(command("Cure"), queue.held().command)
       end)
 
-      it("is held exactly two seconds from ready", function()
+      it("is held exactly 2.5 seconds from ready", function()
         local queue, env = world()
-        env.recast.Cure = 2
+        env.recast.Cure = 2.5
         assert.is_true((queue.press(spell("Cure"), command("Cure"))))
         assert.are.equal(command("Cure"), queue.held().command)
       end)
 
       it("goes to the game further from ready than that, as it always did", function()
         local queue, env = world()
-        env.recast.Cure = 2.01
+        env.recast.Cure = 2.51
         assert.is_false(queue.press(spell("Cure"), command("Cure")))
         assert.is_nil(queue.held())
       end)
@@ -656,12 +656,12 @@ describe("the action queue", function()
         assert.are.equal(command("Cure"), queue.step())
       end)
 
-      it("is dropped if its recast is still running more than two seconds on then", function()
+      it("is dropped if its recast is still running more than 2.5 seconds on then", function()
         local queue, env = world()
         finish_cast(queue)
         env.recast.Cure = 1
         queue.press(spell("Cure"), command("Cure"))
-        env.recast.Cure = 2.01
+        env.recast.Cure = 2.51
         env.now = env.now + 2.71
         assert.is_nil(queue.step())
         assert.is_nil(queue.held())
@@ -678,7 +678,7 @@ describe("the action queue", function()
         local queue, env = world()
         finish_cast(queue)
         env.now = env.now + 2
-        env.recast.Cure = 2.71
+        env.recast.Cure = 3.21
         assert.is_false(queue.press(spell("Cure"), command("Cure")))
         assert.is_nil(queue.held())
       end)
@@ -692,17 +692,17 @@ describe("the action queue", function()
         assert.are.equal(command("Cure"), queue.held().command)
       end)
 
-      it("is held during a cast when its recast is within two seconds, the lock being still to come", function()
+      it("is held during a cast when its recast is within 2.5 seconds, the lock being still to come", function()
         local queue, env = world()
         start_cast(queue)
-        env.recast.Cure = 2
+        env.recast.Cure = 2.5
         assert.is_true((queue.press(spell("Cure"), command("Cure"))))
       end)
 
       it("is not held during a cast when its recast is longer, the cast's end being unknown", function()
         local queue, env = world()
         start_cast(queue)
-        env.recast.Cure = 2.01
+        env.recast.Cure = 2.51
         assert.is_false(queue.press(spell("Cure"), command("Cure")))
       end)
 
@@ -717,8 +717,9 @@ describe("the action queue", function()
 
     --[[ Shell V cast on target after target: its own recast ends a little after
          the lock, and a press sent on it at +2.45 was refused by the lock (Kevin,
-         2026-11-07). Within two seconds of the lock it waits for the recast too. ]]
-    describe("whose recast ends within two seconds of the lock", function()
+         2026-11-07). Within 2.5 seconds of the lock it waits for the recast too
+         (two seconds until 2026-12-23). ]]
+    describe("whose recast ends within 2.5 seconds of the lock", function()
       it("is held", function()
         local queue, env = world()
         finish_cast(queue)
@@ -738,31 +739,60 @@ describe("the action queue", function()
         assert.are.equal(command("Cure"), queue.held().command)
       end)
 
-      it("is dropped when its recast is more than 2s off as the lock ends", function()
+      --[[ Addle II on one mob and then the next: OK'd 2.2 to 2.4s after its
+           finish, its recast ended 2.27 or 2.28s after that lock, four times
+           of four, and each was sent and lost, as was a fifth 2.25s from
+           ready with nothing locked (Kevin's log of 2026-12-22). So 2.5
+           (Kevin, 2026-12-23: "Raise to 2.5s"). ]]
+      it("is held when its recast ends 2.28s after the lock", function()
+        local queue, env = world()
+        finish_cast(queue)
+        env.now = env.now + 2.38
+        env.recast.Cure = 2.6
+        assert.is_true((queue.press(spell("Cure"), command("Cure"))))
+        assert.are.equal(command("Cure"), queue.held().command)
+      end)
+
+      it("goes when that recast is up, and not at the lock's end", function()
+        local queue, env = world()
+        finish_cast(queue)
+        env.now = env.now + 2.38
+        env.recast.Cure = 2.6
+        queue.press(spell("Cure"), command("Cure"))
+        env.now = env.now + 0.33
+        env.recast.Cure = 2.27
+        assert.is_nil(queue.step())
+        assert.are.equal(command("Cure"), queue.held().command)
+        env.now = env.now + 2.27
+        env.recast.Cure = 0
+        assert.are.equal(command("Cure"), queue.step())
+      end)
+
+      it("is dropped when its recast is more than 2.5s off as the lock ends", function()
         local queue, env = world()
         finish_cast(queue)
         env.recast.Cure = 4
         queue.press(spell("Cure"), command("Cure"))
         env.now = env.now + 2.71
-        env.recast.Cure = 2.01
+        env.recast.Cure = 2.51
         assert.is_nil(queue.step())
         assert.is_nil(queue.held())
       end)
 
-      it("is held when its recast ends exactly 2s after the lock", function()
+      it("is held when its recast ends exactly 2.5s after the lock", function()
         local queue, env = world()
         finish_cast(queue)
-        env.recast.Cure = ((env.now + 2.7) - env.now) + 2
+        env.recast.Cure = ((env.now + 2.7) - env.now) + 2.5
         assert.is_true((queue.press(spell("Cure"), command("Cure"))))
       end)
 
-      it("waits when its recast is exactly 2s off as the lock ends", function()
+      it("waits when its recast is exactly 2.5s off as the lock ends", function()
         local queue, env = world()
         start_cast(queue)
         queue.press(spell("Cure"), command("Cure"))
         finish_cast(queue)
         env.now = env.now + 2.71
-        env.recast.Cure = 2
+        env.recast.Cure = 2.5
         assert.is_nil(queue.step())
         assert.are.equal(command("Cure"), queue.held().command)
       end)
@@ -826,7 +856,7 @@ describe("the action queue", function()
         env.now = env.now + 2.71
         env.recast.Cure = 0.5
         queue.step()
-        env.recast.Stone = 2.01
+        env.recast.Stone = 2.51
         assert.is_false(queue.press(spell("Stone"), command("Stone")))
         assert.are.equal(command("Cure"), queue.held().command)
       end)
@@ -834,7 +864,7 @@ describe("the action queue", function()
       it("is not held further out than that", function()
         local queue, env = world()
         finish_cast(queue)
-        env.recast.Cure = 4.71
+        env.recast.Cure = 5.21
         assert.is_false(queue.press(spell("Cure"), command("Cure")))
         assert.is_nil(queue.held())
       end)
@@ -1212,19 +1242,28 @@ describe("the action queue", function()
         assert.is_false(queue.press(LUNGE, LUNGE_COMMAND))
       end)
 
-      it("is the game's to refuse again from two seconds after the lock", function()
+      it("is swallowed until 2.5 seconds after the lock while its recast runs", function()
         local queue, env = world()
         cast(queue)
-        env.now = env.now + 4.71
+        env.now = env.now + 5.19
+        env.recast["Sudden Lunge"] = 1.5
+        assert.is_true((queue.press(LUNGE, LUNGE_COMMAND)))
+        assert.is_nil(queue.held())
+      end)
+
+      it("is the game's to refuse again from 2.5 seconds after the lock", function()
+        local queue, env = world()
+        cast(queue)
+        env.now = env.now + 5.21
         env.recast["Sudden Lunge"] = 5
         assert.is_false(queue.press(LUNGE, LUNGE_COMMAND))
         assert.is_nil(queue.held())
       end)
 
-      it("is held for a recast nearly up again from two seconds after the lock", function()
+      it("is held for a recast nearly up again from 2.5 seconds after the lock", function()
         local queue, env = world()
         cast(queue)
-        env.now = env.now + 4.71
+        env.now = env.now + 5.21
         env.recast["Sudden Lunge"] = 1.5
         queue.press(LUNGE, LUNGE_COMMAND)
         assert.are.equal(LUNGE_COMMAND, queue.held().command)
@@ -2050,6 +2089,19 @@ describe("the action queue", function()
             local _, again = picked(queue)
             assert.are.equal('input /ws "Entropy" <t>', again)
           end)
+
+          -- A spell's or an ability's pick is held where its cursor was raised
+          -- after the cast finished (see "on a cursor"); a weaponskill's keeps
+          -- the whole rule.
+          it("is swallowed in its own lock on the same pick, as a press of it is", function()
+            local queue, env = world()
+            picked_and_finished(queue, env, 2000)
+            env.now = env.now + 1
+            local kept, again = picked(queue)
+            assert.is_true(kept)
+            assert.is_nil(again)
+            assert.is_nil(queue.held())
+          end)
         end)
 
         it("says in debug that the TP was not spent", function()
@@ -2083,12 +2135,261 @@ describe("the action queue", function()
         env.now = env.now + 1
       end
 
-      it("is swallowed at OK on the same pick", function()
+      --[[ A pick made on seeing how the cast went is no mash. Silence was
+           resisted and picked again eight times in one night, and Cure IV
+           twice, each cursor raised 1.0 to 2.1s after the cast's finish and
+           OK'd 1.8 to 2.5s after it, and each pick went nowhere (Kevin's log
+           of 2026-12-22). So a spell's or an ability's pick whose cursor was
+           raised after the cast finished is held like any other (Kevin,
+           2026-12-23: "Hold the re-pick"). One raised before the finish keeps
+           the rule, whenever its OK lands: eleven times that night he picked a
+           spell again while it was still casting, nine of them OK'd 0.2 to
+           0.6s before its finish, and a moment later each would have been
+           cast twice ("Cursor raised after"). ]]
+      it("is held at OK on the same pick where its cursor was raised after the cast finished", function()
         local queue, env = world()
         cast_at_the_first_pick(queue, env)
         local kept, sent = picked(queue, 12345)
         assert.is_true(kept)
         assert.is_nil(sent)
+        assert.are.equal(SLEEP_COMMAND, queue.held().command)
+        assert.are.equal(12345, queue.held().target)
+      end)
+
+      it("sends that pick when the lock clears", function()
+        local queue, env = world()
+        cast_at_the_first_pick(queue, env)
+        picked(queue, 12345)
+        env.now = env.now + 1.71
+        assert.are.equal('input /ma "Sleep II" <t>', queue.step())
+        assert.is_nil(queue.held())
+      end)
+
+      -- The first pick sent and its cast begun, then the slot pressed again
+      -- and its arrow raised half a second in, with OK still to come.
+      local function raised_in_the_cast(queue, env)
+        local _, sent = picked(queue, 12345)
+        assert.are.equal('input /ma "Sleep II" <t>', sent)
+        queue.on_outgoing(0x01A, outgoing_action(MAGIC, SLEEP_ID))
+        queue.on_action(start_of(8, SLEEP_ID))
+        env.now = env.now + 0.5
+        queue.press(SLEEP, SLEEP_COMMAND)
+        queue.on_text("/ta <stnpc>")
+        queue.on_text("/ta 777")
+      end
+
+      it("is swallowed at OK after the finish where its cursor was raised before it", function()
+        local queue, env = world()
+        raised_in_the_cast(queue, env)
+        env.now = env.now + 0.2
+        queue.on_action(action(4, SLEEP_ID))
+        env.now = env.now + 0.3
+        local kept, again = queue.on_text("/ta 12345")
+        assert.is_true(kept)
+        assert.is_nil(again)
+        assert.is_nil(queue.held())
+      end)
+
+      it("says so in debug, as of any repeat", function()
+        local queue, env = world({ mode = "debug" })
+        raised_in_the_cast(queue, env)
+        env.now = env.now + 0.2
+        queue.on_action(action(4, SLEEP_ID))
+        env.now = env.now + 0.3
+        queue.on_text("/ta 12345")
+        assert.is_not_nil(logged(env):find("swallowed Sleep II, a repeat (lock 2.40s)", 1, true), logged(env))
+      end)
+
+      --[[ A finish lag lost is counted at the cast time and 0.8s. Nothing has
+           been seen of the cast by then, so a cursor raised after the count is
+           no pick made on seeing it: it stays a repeat, and takes the place of
+           nothing else that is held. ]]
+      describe("where the finish was only counted", function()
+        -- The first pick's cast begun, its half second and 0.8s gone by with
+        -- no finish, and 0.2s more.
+        local function counted(queue, env)
+          env.casts.spell[SLEEP_ID] = 0.5
+          local _, sent = picked(queue, 12345)
+          assert.are.equal('input /ma "Sleep II" <t>', sent)
+          queue.on_outgoing(0x01A, outgoing_action(MAGIC, SLEEP_ID))
+          queue.on_action(start_of(8, SLEEP_ID))
+          env.now = env.now + 1.31
+          queue.step()
+          env.now = env.now + 0.2
+        end
+
+        it("is swallowed at OK on the same pick, whenever its cursor was raised", function()
+          local queue, env = world({ mode = "debug" })
+          counted(queue, env)
+          local kept, again = picked(queue, 12345)
+          assert.is_true(kept)
+          assert.is_nil(again)
+          assert.is_nil(queue.held())
+          assert.is_not_nil(logged(env):find("swallowed Sleep II, a repeat (lock 2.49s)", 1, true), logged(env))
+        end)
+
+        it("leaves another press held", function()
+          local queue, env = world()
+          env.casts.spell[SLEEP_ID] = 0.5
+          picked(queue, 12345)
+          queue.on_outgoing(0x01A, outgoing_action(MAGIC, SLEEP_ID))
+          queue.on_action(start_of(8, SLEEP_ID))
+          queue.press(spell("Stone"), command("Stone"))
+          env.now = env.now + 1.31
+          queue.step()
+          env.now = env.now + 0.2
+          picked(queue, 12345)
+          assert.are.equal(command("Stone"), queue.held().command)
+        end)
+
+        it("is held on a cursor raised after the real finish, where that comes late", function()
+          local queue, env = world()
+          counted(queue, env)
+          queue.on_action(action(4, SLEEP_ID))
+          env.now = env.now + 1
+          local kept, again = picked(queue, 12345)
+          assert.is_true(kept)
+          assert.is_nil(again)
+          assert.are.equal(SLEEP_COMMAND, queue.held().command)
+        end)
+      end)
+
+      -- The press that last said what OK will cast is the one that counts: made
+      -- under the slot's own arrow, it raises nothing and is no less a choice.
+      it("is held where the slot was pressed again under its own arrow after the finish", function()
+        local queue, env = world()
+        raised_in_the_cast(queue, env)
+        env.now = env.now + 0.2
+        queue.on_action(action(4, SLEEP_ID))
+        env.now = env.now + 1.5
+        env.arrow_up = true
+        queue.press(SLEEP, SLEEP_COMMAND)
+        local kept, again = queue.on_text("/ta 12345")
+        assert.is_true(kept)
+        assert.is_nil(again)
+        assert.are.equal(SLEEP_COMMAND, queue.held().command)
+      end)
+
+      it("takes the place of another press held, as any pick does", function()
+        local queue, env = world()
+        cast_at_the_first_pick(queue, env)
+        queue.press(spell("Stone"), command("Stone"))
+        assert.are.equal(command("Stone"), queue.held().command)
+        picked(queue, 12345)
+        assert.are.equal(SLEEP_COMMAND, queue.held().command)
+      end)
+
+      it("goes to the game on a recast too far off to wait for, as any pick does", function()
+        local queue, env = world({ mode = "debug" })
+        cast_at_the_first_pick(queue, env)
+        env.recast["Sleep II"] = 10
+        local kept, sent = picked(queue, 12345)
+        assert.is_true(kept)
+        assert.are.equal('input /ma "Sleep II" <t>', sent)
+        assert.is_nil(queue.held())
+        assert.is_not_nil(logged(env):find("not held: Sleep II on recast 10.00s, lock 1.70s", 1, true), logged(env))
+      end)
+
+      it("goes at once after the lock where its recast is nearly up, as any pick does", function()
+        local queue, env = world()
+        cast_at_the_first_pick(queue, env)
+        env.now = env.now + 2
+        env.recast["Sleep II"] = 0.5
+        local kept, sent = picked(queue, 12345)
+        assert.is_true(kept)
+        assert.are.equal('input /ma "Sleep II" <t>', sent)
+        assert.is_nil(queue.held())
+      end)
+
+      it("is held for its recast on the same pick raised after the lock, and goes when that is up", function()
+        local queue, env = world()
+        cast_at_the_first_pick(queue, env)
+        env.now = env.now + 2
+        env.recast["Sleep II"] = 1.2
+        local kept, sent = picked(queue, 12345)
+        assert.is_true(kept)
+        assert.is_nil(sent)
+        assert.are.equal(SLEEP_COMMAND, queue.held().command)
+        env.recast["Sleep II"] = 0
+        assert.are.equal('input /ma "Sleep II" <t>', queue.step())
+      end)
+
+      it("says in debug that it is held, and nothing of a repeat", function()
+        local queue, env = world({ mode = "debug" })
+        cast_at_the_first_pick(queue, env)
+        picked(queue, 12345)
+        assert.is_not_nil(logged(env):find("hold Sleep II", 1, true), logged(env))
+        assert.is_nil(logged(env):find("a repeat", 1, true), logged(env))
+      end)
+
+      -- A cursor slot of any kind pressed and OK'd at 12345.
+      local function picked_of(queue, record, line)
+        queue.press(record, line)
+        queue.on_text("/ta <" .. record.target .. ">")
+        queue.on_text("/ta 777")
+        return queue.on_text("/ta 12345")
+      end
+
+      it("is held at OK on the same pick of an ability, raised after it finished", function()
+        local queue, env = world()
+        local waltz = { type = "ja", action = "Curing Waltz III", target = "stpc" }
+        local line = 'input /ja "Curing Waltz III" <stpc>'
+        local _, sent = picked_of(queue, waltz, line)
+        assert.are.equal('input /ja "Curing Waltz III" <t>', sent)
+        queue.on_outgoing(0x01A, outgoing_action(ABILITY, 190))
+        queue.on_action(action(6, 190))
+        env.now = env.now + 0.2
+        local kept, again = picked_of(queue, waltz, line)
+        assert.is_true(kept)
+        assert.is_nil(again)
+        assert.are.equal(line, queue.held().command)
+      end)
+
+      -- A pet command goes out and is answered as an ability, and is one here.
+      it("is held at OK on the same pick of a pet command, an ability to the game", function()
+        local queue, env = world()
+        local fight = { type = "pet", action = "Fight", target = "stnpc" }
+        local line = 'input /pet "Fight" <stnpc>'
+        local _, sent = picked_of(queue, fight, line)
+        assert.are.equal('input /pet "Fight" <t>', sent)
+        queue.on_outgoing(0x01A, outgoing_action(ABILITY, 69))
+        queue.on_action(action(6, 69))
+        env.now = env.now + 0.2
+        local kept, again = picked_of(queue, fight, line)
+        assert.is_true(kept)
+        assert.is_nil(again)
+        assert.are.equal(line, queue.held().command)
+      end)
+
+      -- A second use spends another item, and nothing of an item's was asked.
+      it("is swallowed at OK on the same pick of an item, which keeps the rule", function()
+        local queue, env = world()
+        local potion = { type = "item", action = "Hi-Potion", target = "stpc" }
+        local line = 'input /item "Hi-Potion" <stpc>'
+        local _, sent = picked_of(queue, potion, line)
+        assert.are.equal('input /item "Hi-Potion" <t>', sent)
+        queue.on_outgoing(0x037, "item use")
+        queue.on_action(start_of(9, 4116))
+        queue.on_action(action(5, 4116))
+        env.now = env.now + 0.5
+        local kept, again = picked_of(queue, potion, line)
+        assert.is_true(kept)
+        assert.is_nil(again)
+        assert.is_nil(queue.held())
+      end)
+
+      it("is swallowed at OK on the same pick of a ranged attack, which keeps the rule", function()
+        local queue, env = world()
+        local shot = { type = "ra", target = "stnpc" }
+        local _, sent = picked_of(queue, shot, "input /ra <stnpc>")
+        assert.are.equal("input /ra <t>", sent)
+        queue.on_outgoing(0x01A, outgoing_action(RANGED, 0, 12345))
+        queue.on_action(start_of(12, 0))
+        queue.on_action(action(2, 0))
+        env.now = env.now + 0.5
+        local kept, again = picked_of(queue, shot, "input /ra <stnpc>")
+        assert.is_true(kept)
+        assert.is_nil(again)
         assert.is_nil(queue.held())
       end)
 
@@ -2380,7 +2681,7 @@ describe("the action queue", function()
       local queue, env = world()
       finish_cast(queue)
       cursor_up(queue)
-      env.recast["Shell V"] = 5
+      env.recast["Shell V"] = 5.21
       local swallowed, send = queue.on_text("/ta 12345")
       assert.is_true(swallowed)
       assert.are.equal(AIMED, send)
@@ -2398,12 +2699,26 @@ describe("the action queue", function()
       assert.are.equal(SHELL_COMMAND, queue.held().command)
     end)
 
-    it("holds at OK a spell whose recast ends within two seconds of the lock", function()
+    it("holds at OK a spell whose recast ends within 2.5 seconds of the lock", function()
       local queue, env = world()
       finish_cast(queue)
       cursor_up(queue)
       env.now = env.now + 2.43
       env.recast["Shell V"] = 1.2
+      local swallowed, send = queue.on_text("/ta 12345")
+      assert.is_true(swallowed)
+      assert.is_nil(send)
+      assert.are.equal(SHELL_COMMAND, queue.held().command)
+    end)
+
+    -- Addle II on the next mob, OK'd in the last one's lock: its recast ended
+    -- 2.28s after that lock (Kevin's log of 2026-12-22).
+    it("holds at OK a spell whose recast ends 2.28s after the lock", function()
+      local queue, env = world()
+      finish_cast(queue)
+      cursor_up(queue)
+      env.now = env.now + 2.38
+      env.recast["Shell V"] = 2.6
       local swallowed, send = queue.on_text("/ta 12345")
       assert.is_true(swallowed)
       assert.is_nil(send)
@@ -2420,7 +2735,7 @@ describe("the action queue", function()
       assert.is_false(queue.busy())
     end)
 
-    it("holds OK for a spell under two seconds from ready with nothing busy, until it is", function()
+    it("holds OK for a spell under 2.5 seconds from ready with nothing busy, until it is", function()
       local queue, env = world()
       cursor_up(queue)
       env.recast["Shell V"] = 1.03
@@ -2431,6 +2746,16 @@ describe("the action queue", function()
       assert.is_nil(queue.step())
       env.recast["Shell V"] = 0
       assert.are.equal(AIMED, queue.step())
+    end)
+
+    it("holds OK for a spell 2.25s from ready with nothing busy, as Addle II was", function()
+      local queue, env = world()
+      cursor_up(queue)
+      env.recast["Shell V"] = 2.25
+      local swallowed, send = queue.on_text("/ta 12345")
+      assert.is_true(swallowed)
+      assert.is_nil(send)
+      assert.are.equal(SHELL_COMMAND, queue.held().command)
     end)
 
     it("sends OK at once 0.7s from ready with nothing busy, and holds it just past that", function()
@@ -4600,7 +4925,7 @@ describe("the action queue", function()
       start_cast(queue)
       queue.press(spell("Cure"), command("Cure"))
       finish_cast(queue)
-      env.recast.Cure = 2.5
+      env.recast.Cure = 3
       env.now = env.now + 3.01
       assert.is_nil(queue.step())
       assert.is_nil(queue.held())
@@ -6220,32 +6545,32 @@ describe("the action queue", function()
 
       -- With nothing making the player wait, a tier ready now beats a higher
       -- one a moment off (Kevin, 2026-11-25), though a press of it is held.
-      it("says so of one under two seconds from ready too, which a press of would be held for", function()
+      it("says so of one under 2.5 seconds from ready too, which a press of would be held for", function()
         local queue, env = world()
         env.recast.Cure = 1.5
         assert.is_true(queue.refused_on_recast(spell("Cure")))
         assert.is_true((queue.press(spell("Cure"), command("Cure"))))
       end)
 
-      it("says one that ends within two seconds of the lock is not", function()
+      it("says one that ends within 2.5 seconds of the lock is not", function()
         local queue, env = world()
         finish_cast(queue)
-        env.recast.Cure = ((env.now + 2.7) - env.now) + 2
+        env.recast.Cure = ((env.now + 2.7) - env.now) + 2.5
         assert.is_false(queue.refused_on_recast(spell("Cure")))
-        env.recast.Cure = 4.8
+        env.recast.Cure = 5.3
         assert.is_true(queue.refused_on_recast(spell("Cure")))
       end)
 
-      it("says a recast is far off only past the two seconds it would wait out", function()
+      it("says a recast is far off only past the 2.5 seconds it would wait out", function()
         local queue, env = world()
-        env.recast.Cure = 2
+        env.recast.Cure = 2.5
         assert.is_false(queue.far_off(spell("Cure")), "nothing busy, and nearly ready")
-        env.recast.Cure = 2.01
+        env.recast.Cure = 2.51
         assert.is_true(queue.far_off(spell("Cure")))
         finish_cast(queue)
-        env.recast.Cure = ((env.now + 2.7) - env.now) + 2
-        assert.is_false(queue.far_off(spell("Cure")), "two seconds past the lock")
-        env.recast.Cure = 4.8
+        env.recast.Cure = ((env.now + 2.7) - env.now) + 2.5
+        assert.is_false(queue.far_off(spell("Cure")), "2.5 seconds past the lock")
+        env.recast.Cure = 5.3
         assert.is_true(queue.far_off(spell("Cure")))
       end)
 
@@ -6835,7 +7160,7 @@ describe("the action queue", function()
       start_cast(queue)
       queue.press(spell("Cure"), command("Cure"))
       finish_cast(queue)
-      env.recast.Cure = 2.5
+      env.recast.Cure = 3
       env.now = env.now + 3.01
       queue.step()
       assert.is_not_nil(logged(env):find("dropped Cure: on recast", 1, true))
@@ -6846,28 +7171,28 @@ describe("the action queue", function()
       start_cast(queue)
       queue.press(spell("Cure"), command("Cure"))
       finish_cast(queue)
-      env.recast.Cure = 2.12
+      env.recast.Cure = 2.62
       env.now = env.now + 3.01
       queue.step()
-      assert.is_not_nil(logged(env):find("dropped Cure: on recast 2.12s", 1, true))
+      assert.is_not_nil(logged(env):find("dropped Cure: on recast 2.62s", 1, true))
     end)
 
     it("says how much recast and lock a press not held had", function()
       local queue, env = world({ mode = "debug" })
       finish_cast(queue)
-      env.recast.Cure = 5
+      env.recast.Cure = 5.5
       queue.press(spell("Cure"), command("Cure"))
-      assert.is_not_nil(logged(env):find("not held: Cure on recast 5.00s, lock 2.70s", 1, true))
+      assert.is_not_nil(logged(env):find("not held: Cure on recast 5.50s, lock 2.70s", 1, true))
     end)
 
     it("says how much recast and lock an OK not held had", function()
       local queue, env = world({ mode = "debug" })
       finish_cast(queue)
-      env.recast["Shell V"] = 5
+      env.recast["Shell V"] = 5.5
       queue.press(spell("Shell V", "stpc"), 'input /ma "Shell V" <stpc>')
       queue.on_text("/ta 777")
       queue.on_text("/ta 12345")
-      assert.is_not_nil(logged(env):find("not held: Shell V on recast 5.00s, lock 2.70s", 1, true))
+      assert.is_not_nil(logged(env):find("not held: Shell V on recast 5.50s, lock 2.70s", 1, true))
     end)
 
     it("says a backstop fired, which is the case worth seeing", function()

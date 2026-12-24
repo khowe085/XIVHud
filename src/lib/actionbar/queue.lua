@@ -58,7 +58,8 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
      A mash sends its action once: another press of what the bar last sent
      and the game took, at the same target, queues nothing until that action
-     could go again. See repeats.
+     could go again. See repeats. A spell's or an ability's pick is no mash
+     where its cursor was raised after that cast finished: see MASH.
 
      What is sent for a target names it by a word of the game's own - <t>,
      <lastst>, <p1> - and never by its id, which only GearSwap reads: see
@@ -186,11 +187,13 @@ local WEAPONSKILL_BEAT = 0.4
 --[[ How long past the lock a press waits for its own recast. Shell V cast on
      target after target ends its recast just after its lock, and sent on it the
      press was refused (Kevin, 2026-11-07). Without haste that was 1.28 to 1.31s
-     after, eleven times of eleven, so 2 (Kevin, 2026-11-08). A press whose recast
-     runs longer is sent to be refused, and a held one whose recast is still that
-     far off when the lock clears is dropped - unless the spell tier walk has a
+     after, eleven times of eleven, so 2 (Kevin, 2026-11-08). Addle II on one mob
+     and then the next ended its recast 2.27 or 2.28s after, four times of four,
+     each sent and lost, so 2.5 (Kevin, 2026-12-23). A press whose recast runs
+     longer is sent to be refused, and a held one whose recast is still that far
+     off when the lock clears is dropped - unless the spell tier walk has a
      lower tier to stand in for either. ]]
-local RECAST_GRACE = 2
+local RECAST_GRACE = 2.5
 --[[ How near ready a press goes as it is with nothing busy, where a lock would
      have held it. The client's figure runs behind the server's: 13 presses of
      13 with 0.08 to 0.73s of recast left went and started (Kevin's logs,
@@ -214,7 +217,7 @@ local OWN_SECONDS = 2
      for 5s, and sent sooner than this that second send would land in the lock
      too (Kevin, 2026-11-22). ]]
 local ASIDE_SECONDS = 1
---[[ A mash, in seconds - one table for the two, because `new` below already
+--[[ What tells a mash - one table for the three, because `new` below already
      closes over sixty of this file's locals, and sixty is all Lua 5.1 gives
      one function: a sixty-first and the file does not load.
 
@@ -228,8 +231,23 @@ local ASIDE_SECONDS = 1
      that kept its TP - "probably" Fotia gear, with its "1% chance of making
      it so that the WS doesn't deplete TP" (Kevin) - then had 84 taps
      swallowed over 17s (his log, 2026-12-03 20:53). So the rule gives way
-     after this (Kevin, 2026-12-04: "Put a 1 second limit on it"). ]]
-local MASH = { gap = 0.5, tp_kept = 1 }
+     after this (Kevin, 2026-12-04: "Put a 1 second limit on it").
+
+     `picks` is the kinds whose pick is no mash where its cursor was raised
+     after the cast before it finished: one made on seeing how that cast
+     went. Silence was resisted and picked again eight times in one night,
+     and Cure IV twice, each cursor raised 1.0 to 2.1s after the finish, and
+     each pick went nowhere (his log of 2026-12-22). So a spell's or an
+     ability's is held like any other press (Kevin, 2026-12-23: "Hold the
+     re-pick"). A cursor raised before the finish keeps the rule, whenever
+     its OK lands: eleven times that night he picked a spell again while it
+     was still casting, nine of them OK'd 0.2 to 0.6s before its finish, and a
+     moment later each would have been cast twice ("Cursor raised after"). A
+     pet command's pick is an ability's here, as its packet is (the author's
+     reading). A weaponskill's pick keeps the rule too, the TP rule having
+     counted a pick from the start, and so do an item's and a ranged
+     attack's, of which nothing was asked. ]]
+local MASH = { gap = 0.5, tp_kept = 1, picks = { spell = true, ability = true } }
 
 local MODES = { "off", "on", "debug" }
 local KNOWN_MODES = { off = true, on = true, debug = true }
@@ -434,10 +452,11 @@ local function new(deps)
        long that answer is due for, from when its packet was seen leaving. ]]
   local last = nil
   --[[ That press once the game took it: its record and target, when its cast
-       started (nil for an action with no start), and when its own lock ends
-       (nil while it casts). `tp_free` says a repeat may go on the TP in hand
-       after it: that TP has been seen spent since, or the taps stopped
-       (count_tap). See repeats. ]]
+       started (nil for an action with no start), when the game said it
+       finished (`landed_at`, nil where that was only counted) and when its
+       own lock ends (both nil while it casts). `tp_free` says a repeat may
+       go on the TP in hand after it: that TP has been seen spent since, or
+       the taps stopped (count_tap). See repeats. ]]
   local flown = nil
   -- The bar's last tap of a held kind, whatever came of it: what was tapped,
   -- at whom and when. See count_tap.
@@ -773,7 +792,8 @@ local function new(deps)
        long as its recast runs, where it would have been waited on, gone as
        it was, or been sent to be refused. A press made after that goes, so
        a mash kept up still sends it again, a tap later than a held press
-       would have.
+       would have. A spell's or an ability's pick made on seeing the cast
+       finish is past all of this: swallowed_again takes it out.
 
        A weaponskill has no recast to wait on, only its TP. With the TP for
        another in hand when the lock ends - Sekkanoki takes 1000 of 2000 - a
@@ -1081,10 +1101,17 @@ local function new(deps)
     end
   end
 
-  -- The bar's last press has finished: a repeat is swallowed in the lock that
-  -- begins here, and one held through the cast has nothing left to wait for.
-  local function landed(until_at)
+  --[[ The bar's last press has finished: a repeat is swallowed in the lock
+       that begins here, and one held through the cast has nothing left to
+       wait for. Where the game said so, a cursor raised from here on is a
+       pick made on seeing it: see swallowed_again. Not where the finish was
+       only `counted`, lag having lost its packet: nothing has been seen of
+       the cast by then, and a pick made after the count stays a repeat. ]]
+  local function landed(until_at, counted)
     flown.lock_until = until_at
+    if not counted then
+      flown.landed_at = now()
+    end
     if held ~= nil and held.again then
       self.drop("a repeat of what went")
     end
@@ -1099,9 +1126,17 @@ local function new(deps)
   --[[ Says a press that goes nowhere for being another of the bar's last:
        a repeat of what the game took, or one of what is still on its way.
        Answers whether it was, and whether it is a repeat all the same, to
-       be held as one: see repeats. ]]
-  local function swallowed_again(name, record, target)
+       be held as one: see repeats. A pick of a kind in MASH.picks is no
+       repeat where its cursor was `raised` after the game said the cast
+       before it finished, and is judged as any other press. repeats names a
+       wait only once that cast is over, and there is no such moment where
+       its finish was only counted: see landed. ]]
+  local function swallowed_again(name, record, target, raised)
     local again, waited = repeats(record, target)
+    local landed_at = waited ~= nil and flown.landed_at or nil
+    if raised ~= nil and landed_at ~= nil and raised > landed_at and MASH.picks[PACKET_KINDS[record.type]] then
+      again, waited = false, nil
+    end
     if waited ~= nil then
       note(("swallowed %s, a repeat (%s)"):format(name, waited))
       return true, again
@@ -1406,8 +1441,10 @@ local function new(deps)
 
   --[[ A cursor's pick, judged as the press it stands for would be, now that
        its command is really sent - but for standing aside, which lets no
-       pick go. Answers what to send at once, or nil for one that was
-       swallowed, held, or dropped for want of a word. ]]
+       pick go, and for the mash rule, which a spell's or an ability's pick
+       is past where its cursor was raised after the cast before it finished.
+       Answers what to send at once, or nil for one that was swallowed, held,
+       or dropped for want of a word. ]]
   local function settle(open, target)
     local record, command = lower(open.record, open.command, target, "at OK")
     local name = record.action or record.type
@@ -1417,7 +1454,7 @@ local function new(deps)
       note("swallowed " .. name .. ", " .. stop)
       return nil
     end
-    local swallowed, again = swallowed_again(name, record, target)
+    local swallowed, again = swallowed_again(name, record, target, open.at)
     if swallowed then
       return nil
     end
@@ -1896,9 +1933,10 @@ local function new(deps)
       note(("no finish yet for the last start, lock %.2fs%s"):format(lock, went_by))
       finished_at, acting_until = acting_until, nil
       lock_until, unyielding = finished_at + lock, gear
-      -- The wait's end is taken for the finish, here as everywhere.
+      -- The wait's end is taken for the finish, here as everywhere but for a
+      -- pick made after it: see landed.
       if flying() then
-        landed(lock_until)
+        landed(lock_until, true)
       end
     end
     if lock_until ~= nil and clock >= lock_until then

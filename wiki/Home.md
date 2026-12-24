@@ -332,7 +332,7 @@ off, every press goes at once and the game decides.
   and its action goes once. Pressing the same action at the same target again
   does nothing while the game has yet to answer the first press, while that
   action still has you locked out, and while its recast is still running in
-  the two seconds after that. A tap made once it is ready sends it again, so
+  the 2.5 seconds after that. A tap made once it is ready sends it again, so
   if you keep tapping, a spell or a weaponskill repeats as it comes ready. A
   weaponskill that leaves you the TP for another (under Sekkanoki, say) is the
   exception, for one second: taps that keep coming do not use it again until a
@@ -342,17 +342,28 @@ off, every press goes at once and the game decides.
   tap made during a cast is kept only in case that cast is interrupted, when
   the spell goes again by itself, and never in the place of another press
   already held. The same action at another target is queued as any press is.
+  A cursor slot's spell, job ability or pet command is the exception: raise
+  its cursor again after the first has finished and that pick is not a tap,
+  even at the same target, so it is held and goes when you can act and its
+  recast is up (a Silence that was resisted, say). If its recast still has
+  more than 2.5 seconds to run by then, it goes out at once and the game
+  refuses it, as any press that far from ready does. A cursor raised while
+  the first was still casting counts as a tap, whenever you press OK: during
+  the cast it is kept only in case that cast is interrupted, and after it, it
+  does nothing for as long as a tap would do nothing. Pressing the slot again
+  once the cast has finished, with its arrow still up, makes it a pick made
+  after the cast.
   A slot set to step down a tier (`tier=auto`) still does: tapped while its
   spell is on recast, it casts the next tier down. An action with charges (a
   stratagem, Quick Draw, Ready) can still go twice if you keep tapping for
   more than half a second after it.
-- **Recasts.** A held press waits on its own recast for two seconds at most: a
-  spell, job ability or pet command whose recast ends within two seconds of when
+- **Recasts.** A held press waits on its own recast for 2.5 seconds at most: a
+  spell, job ability or pet command whose recast ends within 2.5 seconds of when
   you could act is held until it ends, and one further off is dropped. A press
   made while you are locked out after an action is held if its recast ends no
-  more than two seconds after the lockout; one made during a cast, only if its
-  recast has two seconds or less to run. One made while nothing is going on is
-  held the same way when its recast has between 0.7 and 2 seconds to run, and
+  more than 2.5 seconds after the lockout; one made during a cast, only if its
+  recast has 2.5 seconds or less to run. One made while nothing is going on is
+  held the same way when its recast has between 0.7 and 2.5 seconds to run, and
   goes when it is ready; with 0.7 seconds or less to run it goes at once, which
   the game accepts. Otherwise a press goes out at once. While a held press waits on its
   recast, a newer press replaces it, as during a cast. Stratagems, Quick Draw and Ready have charges, so their recast
@@ -389,7 +400,7 @@ off, every press goes at once and the game decides.
   judged as a press is: a weaponskill under 1000 TP, one you cannot use, or
   one aimed at a target the game has just reported dead sends nothing, nor
   does a spell aimed at a monster it has just reported dead, an action
-  whose recast outlasts the lockout by more than two seconds goes at once, and
+  whose recast outlasts the lockout by more than 2.5 seconds goes at once, and
   otherwise it is held or goes
   at once as the queue stands. Pressing another cursor slot while the arrow is
   up sends nothing and only changes what OK will cast. Under an arrow XIVHud
@@ -520,18 +531,18 @@ Refresh III, does nothing on a target that already has the better one.
   to the plain name (Fire V, IV, III, II, Fire; Sleep II, Sleep; a song's
   numeral too), and ninjutsu's San, Ni and Ichi. Trusts are never stepped:
   Shantotto II is not a tier of Shantotto.
-- **When it steps down:** the spell's cooldown runs more than two seconds past
+- **When it steps down:** the spell's cooldown runs more than 2.5 seconds past
   the moment you can next act - the end of the wait after your last action, or
   now if you are not in one - or you have not learned it, or neither of your
   jobs can cast it at your level right now: under a level sync, say, or a
   Scholar without the Addendum it needs. Your MP is not checked.
-- **A spell that is nearly ready is never replaced.** Inside those two
+- **A spell that is nearly ready is never replaced.** Inside those 2.5
   seconds, a spell pressed during the wait after an action is waited for, as
   the queue always did, and so is one pressed while you are free, unless it
   is within 0.7 seconds of ready, when it is sent as it is (with the queue
   off it is always sent as it is). Shell V does not become Shell IV for being a
   second early. The one exception is a press made while another spell is
-  still casting: nothing says when a cast will end, so the two seconds are
+  still casting: nothing says when a cast will end, so the 2.5 seconds are
   counted from the press, and a spell that would have come ready by your turn
   can still be stepped down.
 - **Which tier goes:** the highest one below the spell you pressed that you

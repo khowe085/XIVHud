@@ -36,13 +36,13 @@ spell or a start may go unanswered when lag loses its packet (below, 2026-11-06)
 - **A press while free sends at once**, exactly as it did. A cursor slot still opens
   its cursor at once, over `/ta`.
 - **One shot.** A release is never re-sent, refused or not.
-- **Never held long on a recast.** A press whose own recast runs more than two
+- **Never held long on a recast.** A press whose own recast runs more than 2.5
   seconds past the lock goes out as it always did, and the game refuses it. An
   action whose recast is that far off when the lock clears is dropped. A press
   whose recast ends inside
   the lock running is held (Kevin, 2026-11-01), since it waits on the lock alone,
-  and so is one whose recast ends within two seconds after it (Kevin, 2026-11-07;
-  a second until 2026-11-08).
+  and so is one whose recast ends within 2.5 seconds after it (Kevin, 2026-11-07;
+  a second until 2026-11-08, two until 2026-12-23).
 - **An interrupted cast keeps the held action**, released after the interrupt's
   lock.
 - **No highlight on a held slot** in the first version.
@@ -123,7 +123,7 @@ opens the same cursor over `/ta <token>`, free or busy, and the queue counts the
 numbers: the first goes through, the second is OK. That line is blocked, so the
 target never moves, and the real `/ma "..." <id>` is held, or sent at once when the
 lock has cleared (and no held press waits on its recast) or the recast outlasts it by
-more than two seconds. If the second number ever failed to
+more than 2.5 seconds. If the second number ever failed to
 come, the `/ta` would run: the target moves and nothing casts.
 
 **Free counts too.** It went as it always did until a run showed the hole: a Sleep II
@@ -150,7 +150,8 @@ that action on the selected sub-target", which is what the resent token drew.
 | `lock_until`: the lock's end | a finish (2, 3, 5, 6, 11, 14, 15 of ours, and 4 naming a spell while a cast is running (2026-11-08), within 30s of a start of ours when it names that start's spell or the start named none, or naming a spell that went out and is unanswered (2026-11-07), or naming no spell while a weaponskill's start runs, which takes the weaponskill lock (2026-11-10)), an interrupt, the end of a start's wait | time | none needed |
 
 Busy is any of the three. A held press goes on the first tick nothing is busy, or once
-its recast ends if that is within two seconds (2026-11-07, a second until 2026-11-08).
+its recast ends if that is within 2.5 seconds (2026-11-07, a second until 2026-11-08,
+two until 2026-12-23).
 
 `sent` is set by the press itself as well as by the packet because nothing says
 how soon after a press `outgoing chunk` fires: if it waits for the client's next
@@ -692,7 +693,7 @@ start bracket the true lock. Every line is in `debug.log`.
 | 4 | Bar press during a cast, `queue on` | One `hold`, one `release`, the spell goes with no chat refusal | The feature |
 | 5 | Bar press during the lock, then another | The second replaces the first | Newest wins |
 | 6 | Bar press of a spell on its own recast | `not held`, the game's usual refusal | Never held long on a recast |
-| 7 | Press a spell during its own cast | `dropped ... on recast` at the release, unless its recast ends within two seconds of the lock (row 34) | Same, from the other end |
+| 7 | Press a spell during its own cast | `dropped ... on recast` at the release, unless its recast ends within 2.5 seconds of the lock (row 34) | Same, from the other end |
 | 8 | Hold a `<t>` nuke, tab to another mob | It lands on the first mob | The pin, and that `/ja`, `/ws`, `/ra` and `/item` take a bare id as `/ma` does. It is GearSwap that takes one, not the game (row 49) |
 | 9 | Hold, then zone or die | `cleared`, nothing goes | Nothing outlives its moment |
 | 10 | Macro casts in `queue on` | Lines only in `debug`, bar presses hold behind them | Packets count whoever sent them |
@@ -719,7 +720,7 @@ start bracket the true lock. Every line is in `debug.log`.
 | 31 | Press a `<st>` slot, pick a target, press OK | `cursor`, `arrow`, `OK`, the cast lands on who you picked, target unchanged | Only `<stpc>` and `<stnpc>` have run live |
 | 32 | Press a bar spell during a cast, then type `//hud layout` | `dropped ...: //hud layout`, nothing goes | Only `suppressed` has dropped a press for this reason |
 | 33 | Press Cure IV again late in its own lock, about +1.8 after its finish | `hold Cure IV`, `release`, and it casts at about +2.72, with no `not held` and no refusal | A short recast inside a lock is held. Passes, 10 of 10 on `2e4fb77` |
-| 34 | Cast Shell V on one target, then OK it on the next as soon as the arrow can be raised, several times over | `hold Shell V`, `Shell V waits ...s on its recast` where its recast outlasts the lock, then `release`, and it casts, with no refusal | The recast grace (2026-11-07). At one second it missed Shell V without haste, 11 of 11 ending 1.28 to 1.31s past the lock (2026-11-08); unverified at two. One more inside it on `15738b7` (2026-11-26): a Stun pressed in a weaponskill's lock, its recast 0.73s past the lock's end, waited and cast |
+| 34 | Cast Shell V on one target, then OK it on the next as soon as the arrow can be raised, several times over | `hold Shell V`, `Shell V waits ...s on its recast` where its recast outlasts the lock, then `release`, and it casts, with no refusal | The recast grace (2026-11-07). At one second it missed Shell V without haste, 11 of 11 ending 1.28 to 1.31s past the lock (2026-11-08); unverified at two, and at 2.5 since 2026-12-23 (row 68). One more inside it on `15738b7` (2026-11-26): a Stun pressed in a weaponskill's lock, its recast 0.73s past the lock's end, waited and cast |
 | 35 | Start a weaponskill on a mob as it moves out of range, then mash a macro through | `finish weaponskill naming no spell, message 78, lock 2.40s`, then `refused` lines, then a `start` | The lock after a too-far. 2.4 is the weaponskill's, unverified there: the 2026-11-10 run brackets it between +1.07 refused and +2.57 accepted |
 | 36 | Mash a weaponskill MACRO on a mob that dies while the weaponskill is readying (a bar press is held through the lock and cannot test it) | `the target died, no finish to come, lock 2.40s`, then `refused` lines and a `start`, each with its time after that finish | How long the game locks after a weaponskill its target died under. The line never came on `dd6753a` (2026-11-12, once of once), the death asked of the client's table alone. On `a93e3ec` it came fourteen times and each was early, off that table and under the player's own killing blow; the table is not asked since (2026-11-16). Answered on `b6714b3` (2026-11-17, twice of twice): the game locks. Freed at the death, the next weaponskill went unanswered 0.88s after the one start and was refused 2.45s after the other, and one sent 2.95s after a start was accepted. The weaponskill's lock runs from the death since (2026-11-18), unverified at that length. Three more on `3c91c54` (2026-11-25), the death 0.36 to 0.48s after the start, and nothing was sent inside the lock. One more on `15738b7` that night, the death 0.02s after the start, and again nothing sent inside it. Two more on `6f1e473` (2026-12-09, BLU), the death 0.45 and 0.44s after the start, and a press sent at the lock's end each time: the held Expiacion left 2.87s after the start (2.42 and 2.43s after the death) and started, so the lock did not run short. With the refusal at 2.45s, the game's own lock ends between 2.45 and 2.87s after the start; whether ours runs long is still a macro's to test. Two more on `1b93391` (2026-12-10), the death 0.02 and 0.44s after the start. At the first lock's end the release drew GearSwap's Berserk, which left 2.83s after the start and was taken; at the second's the held Black Halo was dropped for no TP, that weaponskill having most likely landed with its finish lost (a Sortie boss dead 0.44s after the start, and no damage line for it in the chat log). Eight more on `2f4540d` (2026-12-15 to 12-17). At the lock's end a Savage Blade and an Expiacion released 2.42s after the counted finish and a Sanguine Blade sent 2.45s after one each started, and a Cocoon let go 1.74s after one was refused (message 17): the game does lock there, and ours has not run short the five times a send went at its end |
 | 37 | Mash a weaponskill slot as a mob dies with the next one in reach | `the target died, no answer to come`, then `out weaponskill` and its `start` inside a second | The wait a dead target cost was 2s; whether GearSwap holds the press back itself is unknown. The line never came on `dd6753a` (2026-11-12, nine of nine); the game's death messages are read since. Confirmed on `a93e3ec` (weekend of 2026-11-14): 44 times, and the next weaponskill landed 17 times of the 39 one was pressed. Such a press is swallowed since (row 44). Again on `b6714b3` (2026-11-17): 12 times, none early, and the next weaponskill left 0.19 to 0.48s after the wait ended and started, three of three, so nothing locks there |
@@ -753,6 +754,8 @@ start bracket the true lock. Every line is in `debug.log`.
 | 65 | With the queue in `debug`: (a) use an enchanted ring (an Echad, a Caliber or a Facility Ring) or a Wh. Rarab Cap +1, from the bar or from the game's menu, and mash a bar spell or weaponskill through its use and the 2.7s after; (b) use an item that is used up (Echo Drops, a Silent Oil) and do the same; (c) with a spell or weaponskill held in a ring's lock, have a macro or GearSwap use a job ability inside it | (a) `standing aside for item`, `finish item, lock 2.70s`, `hold` lines and no `not held: ..., standing aside` to the lock's end, `release` 2.70s after the finish, `out` at about +2.72 and a `start`, with no `refused, message 17` or `90`. (b) `finish item, lock 1.00s` and, standing aside, the press let go inside that second, as before. (c) `finish ability, lock 0.50s` in the ring's lock's place and the held press released half a second on: whether a `start` follows it or a `refused` | The use of a piece of gear locks as a spell does, and that lock is never stood aside in (2026-12-13). That the items resource marks those pieces with `slots` and a consumable without, which is all the rule reads; that no press is let go inside the lock; and that the spell's 2.7s is long enough: before the change the game refused a send 2.25s after a ring's finish and took one 2.80s after. A macro's spell or ability 2.3 to 2.7s after a ring's use would narrow that bracket, since a bar press is held there and never tests it. (c) is the rule that a newer finish replaces a lock, met by a ring's: should the game take an ability inside a ring's lock while still refusing a spell or a weaponskill there, the release that ability frees is refused, and no log shows either way (from review). No sample over 2026-12-13 to 12-18: every load in that log is `2f4540d` (`queue.lua 86077 bytes`), the build before this one |
 | 66 | With the queue in `debug`: (a) press `warp` with a Warp Ring to equip, and cast a spell so that it finishes a second or two before the warm-up ends; (b) the same with a bar press made in that spell's lock; (c) the same under GearSwap's automatic modes; (d) `//hud queue off` and (a) again | (a) `<ring>'s use waits: lock <n>s` as the count reaches its end and no chat line, then `<ring>'s use goes after <n>s`, `out item` with no `standing aside for item`, `start item` and the zone. (b) the bar press held, and released only after the ring's `finish item, lock 2.70s`. (c) the same, or `warp abandoned - <ring> never found the bar free` 45s after the press. (d) nothing in `debug.log`, which the queue writes only while it is on, and the game's "Unable to use item." in chat, as before | A warmed-up piece's use waits for the bar (2026-12-18). That the use goes on the frame the lock clears and is taken, with the piece still on; that a press held behind it still goes; and under (c) whether the bar ever reads free with GearSwap sending a hair ahead of each lock's end, which is what the give-up is for |
 | 67 | With the queue in `debug` and `//hud assist <name>` naming a party member who is fighting: (a) engaged on another mob and locked on, press assist once; (b) mash it once you are on their mob; (c) press it while they have their cursor on a mob nobody has claimed, and on one another party is fighting; (d) press it while they have nothing targeted, and while they are too far to see; (e) press it while idle; (f) fighting the same mob as they are, target a party member and press it; (g) press it from too far for the game to switch you, walk into range and press it again; (h) press it once, and only once, inside the lock after a weaponskill; (i) press it once, and only once, straight after one of your own melee rounds, with no lock running | (a) `assist while engaged: <t> set to <id>` and, in either order with it, an `injected target <id>` line (the addon hears its own packet), `assist: <t> set to <id> again` each quarter second the cursor has not come, `assist: /attack <t> at <id> after <n>s`, then `out switch target <id>` and a `swing at <id>`: the cursor and the fight are both on their mob. (b) `<id> is under <t>, nothing sent` for each press, and no packet leaves. (c) `assist while engaged: <name>'s target is unclaimed, sent as it is`, or `is not your party's`: the cursor stays where it was and nothing is attacked. (d) `<name> has no target, sent as it is`, or `is not in range`, and nothing happens. (e) `out assist <id>` as before, and no `assist while engaged` line. (f) `assist while engaged: <t> set to <id>, the mob already fought`: the cursor comes back to the mob, no `out switch target` leaves and the fight goes on. (g) the first press as (a), with the game's own line for range and your swings still on the old mob; the second, made once a swing or a range line for the old mob has come, `<id> is under <t>, the fight is on <other>` and `assist: /attack <t> at <id>`, and the fight moves. Made sooner it says `is under <t>, nothing sent`, the addon's own switch packet counting as the fight until then. (h) as (a), with one or more `set to <id> again` lines if the first packet does not take, and the switch inside the second. (i) the same, if a packet can move the cursor by itself; if only a melee round does, `<t> never came to <id>` a second on, the cursor on their mob after your next round with no `/attack <t>` sent, and a second press then saying `<id> is under <t>, the fight is on <other>` and attacking. For every engaged press, read whether the cursor comes in the frame of a `swing at` line for the old mob | The engaged switch has run twice. 2026-12-21: the read, the packet and `/attack <t>` worked, on a second packet from a second press, 1.42s after the first. 2026-12-22, on `69a0105`: (a) in 0.37s, on the packet sent again a quarter second after the first, with no lock running and no melee round within three seconds, which answers (i) for a mob he was not swinging at; (b) once; (c) six presses at an unclaimed target, each left alone. Both times the cursor came 0.12 and 0.17s after a second packet, and no first packet has been seen to move it. A single press, a press in a lock, another party's claim, the cursor only brought back and a refused switch finished are untried |
+| 68 | With the queue in `debug`: (a) cast Addle II, or any spell whose recast runs about 5s, on one mob, then cursor and OK it on the next 2.2 to 2.4s after the first lands; (b) OK one with nothing busy about 2.3s from ready; (c) press a `tier=auto` spell whose recast ends 2 to 2.5s past a lock | (a) `hold Addle II`, `Addle II waits <n>s on its recast` as the lock ends, `release` as the recast does, about 5s after the first finish, then `out spell` and a `start`, with no `not held: Addle II on recast` line, no "Unable to cast spells at this time." and no `Abort: [Addle II] waiting on recast.` (b) the same `hold` and `release`, with no lock. (c) `near enough ready, kept` and the pressed tier cast, where a tier line said `down to` before | The recast grace at 2.5s (2026-12-23). That a recast 2.27 or 2.28s past the lock is waited out and the cast taken, where at two seconds five of five were sent and lost; and what moved with the constant: the tier walk's step-down and the 2.5s after a lock in which a tap of the spell just cast is swallowed while its recast runs |
+| 69 | With the queue in `debug`: (a) cast Silence from a cursor slot and, when it is resisted, raise its cursor again and OK it at the same mob inside the 2.7s after; (b) Cure IV on yourself from a cursor slot, twice running, the second cursor raised after the first lands; (c) cursor and OK the same spell at the same target again while the first is still casting; (d) raise that cursor while the first is casting and press OK only after it lands; (e) with 1000 TP still in hand, pick a weaponskill's cursor slot again inside its lock; (f) tap a `<t>` spell slot again inside its lock; (g) pick a spell again whose recast runs far past its lock | (a) and (b) `cursor <name>` after the `finish spell`, `OK <name> at <id>`, `hold <name>`, no `swallowed <name>, a repeat` line, `release` at the lock's end or as its recast ends, `out spell` and a `start`: two casts for two picks. (c) `hold <name>` and, at the first's finish, `dropped <name>: a repeat of what went`, as before. (d) `cursor <name>` before the `finish spell`, then `OK` and `swallowed <name>, a repeat (lock <n>s)`: one cast. (e) and (f) `swallowed <name>, a repeat (lock <n>s)`, as before. (g) `not held: <name> on recast <n>s, lock <n>s`, `out spell` and the game's refusal, where the pick was swallowed without a word | A spell's or an ability's pick held where its cursor was raised after the cast finished (2026-12-23). That the second pick casts with no third cursor, where ten of ten were swallowed on 2026-12-22; that a retry begun during the cast casts nothing more, however late its OK; and what (d) costs: a cursor raised early and OK'd on seeing a resist |
 
 ## The finish backstop, bounded (Kevin, 2026-11-06)
 
@@ -3927,9 +3930,97 @@ GearSwap stopped the other (`Abort: [Addle II] waiting on recast.`, 00:02:05), a
 did a fifth OK'd with nothing locked 2.25s from ready (00:02:12). Four were cast on a
 second cursor 1.6 to 2.5s later. With the grace at 2.5s all five would have been held
 for the recast. `RECAST_GRACE` is also what the tier walk and the mash rule measure by.
-**Open, Kevin's call.**
+**Changed for it** (Kevin, 2026-12-23: "Raise to 2.5s"): see the section after this one.
 
 **The bar.** 325 release lines, 322 matched to a send. 307 of a spell: 303 started, 2
 finished, 1 was overtaken and 1 refused (the Utsusemi: Ichi above). Of 5 of a
 weaponskill 4 started and an Origin was refused for sight (message 219); all 10 of an
 ability were taken. Standing aside began 287 times and let 28 presses go.
+
+## The recast grace at 2.5s, and a pick held again (Kevin, 2026-12-23)
+
+Two changes from the log of 2026-12-22 to 12-23, built together.
+
+**The grace.** `RECAST_GRACE` is 2.5, where it was 2 (Kevin: "Raise to 2.5s"). Addle II's
+recast ran 4.97 to 4.98s from its finish that night, 2.27 or 2.28s past the 2.7s lock,
+so cast on one mob and then the next it was sent into the lock and lost, five of five
+(the section above). At 2.5 the margin over those is 0.22s, and it moves with his haste
+and Fast Cast: a figure fitted to that night, not a cap. What moves with it, each
+measured by the one constant:
+- a press whose recast ends up to 2.5s past the lock is held: in a lock, during a cast
+  (measured from the press) and with nothing busy (0.7 to 2.5s from ready);
+- a held press whose recast is more than 2.5s off as the lock clears is dropped, or
+  steps down a tier where its binding says `tier=auto`;
+- the tier walk steps down only past 2.5s (`queue.far_off`), so a flagged spell 2 to
+  2.5s past the lock is waited for where it stepped down. With the queue off nothing
+  waits: such a spell is sent as pressed, for the game to refuse, where the lower tier
+  was cast (from the third review);
+- the mash rule swallows a tap of the spell just cast for 2.5s after its lock while its
+  recast runs, where from 2s on such a tap was held for the recast.
+
+Twenty specs pinned the two-second edge by failing at 2.5, fifteen of them from dev
+(twelve in `queue_spec.lua`, three in `service_spec.lua`). Asked, he had their edge
+moved ("Move the edge"): 2.01 to 2.51, and what sat just past two seconds to just past
+2.5. Seven more that held at exactly two seconds were moved to exactly 2.5 and five were
+only renamed, twelve where he had been told five.
+
+**A pick held again.** Kevin, 2026-12-23: "silence was resisted and I tried to recast it
+immediately again, and it didn't go off... I think it got dropped?" It was swallowed by
+the mash rule: `OK Silence at <id>`, then `swallowed Silence, a repeat (lock 0.22s)`, the
+pick being of the spell the bar last sent, at the same target, inside that spell's lock.
+Ten picks went that way in that log: Silence after a "Resists!" eight times (12-22
+23:29:03; 12-23 00:02:55, 00:21:02, 00:23:40, 00:26:16, 00:33:43, 00:34:35 and 00:35:19)
+and Cure IV on himself twice (01:38:29 and 01:41:26), each 1.84 to 2.51s after the
+cast's finish. Each Silence was cast on a third cursor, 3.27 to 4.97s after that finish.
+The other 13 repeats swallowed in a lock that night were plain presses.
+
+Asked how a re-pick should be treated - held, held only after a resist read off the
+finish packet, or left - he chose "Hold the re-pick". It was built first by the OK
+alone: any pick OK'd once the cast had finished was no repeat. Its review then read the
+same log for the other kind of pick. **Eleven times that night he picked a spell again
+at the same target while it was still casting**, 0.6 to 1.3s after the pick before:
+Addle II five times, Cure IV three, Silence, and a Fire V slot twice (one settled on
+Fire IV by its tier walk). Nine were OK'd 0.17 to 0.64s before the cast's finish, each
+held and let go at the finish (`dropped <name>: a repeat of what went`). OK'd that
+much later, each would have been held for a second cast. What tells the two kinds
+apart in that log is when the cursor went up: 1.02 to 2.13s after the finish for all
+ten that were wanted, and 0.46 to 1.76s before it for every retry timed. Asked again
+with that - by the cursor, or by the OK as built - he chose "Cursor raised after":
+
+**a cursor's pick of a spell or an ability is no repeat where its cursor was raised
+after the cast before it finished.** It is then judged as any other pick: held through
+the lock and sent at its end, or as its recast ends inside the grace; sent at once
+after the lock 0.7s or less from ready; and on a recast more than 2.5s past the lock
+sent to be refused (`not held: <name> on recast`), where it was swallowed without a
+word - most abilities' picks go that way, an ability's lock being half a second.
+`MASH.picks` names the two kinds, `landed` keeps when the cast finished, and `settle`
+hands `swallowed_again` the time its cursor was raised. That time is the press that
+last said what OK will cast, so the slot pressed again under its own arrow after the
+finish counts as raised then (the author's reading). Left as they were:
+- a cursor raised before the finish, whenever its OK lands: held and let go at the
+  finish where the OK comes during the cast, swallowed where it comes after;
+- a pick of what is still unanswered is swallowed (`already going`);
+- a weaponskill's pick keeps the whole rule, the TP rule having counted a pick from the
+  start, and so do an item's and a ranged attack's, while a pet command's pick is an
+  ability's, as its packet is. He was asked of "a spell or ability"; the rest is the
+  author's reading, his to change;
+- a plain slot's press keeps the rule, so a `<t>` Silence tapped again in its lock is
+  still swallowed, and goes on a tap made once it is ready.
+
+From its second and third reviews: a finish lag lost is counted at the cast time and
+0.8s, and a cursor raised after that count was first held as a re-pick. Should the real
+finish then come, that cursor went up before it; and held, the pick took the place of
+whatever else was held, which was then lost with it. So a counted finish is no finish
+for this: `landed` keeps `landed_at` only where the game said the cast finished, and a
+pick made after a count stays a repeat (`swallowed <name>, a repeat (lock <n>s)`) until
+a real finish comes. The count still locks, and still lets go of what was held through
+the cast.
+
+What it costs: a cursor raised during the cast and OK'd on seeing a resist is still
+swallowed, for as long as a tap would be: through the lock and, while the recast runs,
+the 2.5s after it. None of the ten was made that way. What it still risks: a retry
+whose cursor goes up just after the finish casts again. The option that read the
+resist off the finish packet (messages 85, 284 and 653 to 656) would have covered a
+plain slot too, and not the two cures; it was not chosen.
+
+**Unverified in a live client**: both (rows 68 and 69).

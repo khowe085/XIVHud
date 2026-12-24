@@ -546,26 +546,26 @@ Action queue. `//hud queue on|debug|off` (Kevin, 2026-10-31, plan in
 nothing migrates, so a file already holding `off` stays off): FFXIV's
 queue, in `lib/actionbar/queue`. A crossbar or hotbar press made during a cast
 or the lock after it is held and goes as invoked when the lock clears (or its
-recast, two seconds at most later, below). There is
+recast, 2.5 seconds at most later, below). There is
 one held press, the newest; a press while nothing is busy goes at once, as it
-always did, unless it is 0.7 to 2s from ready on its own recast, which it waits
+always did, unless it is 0.7 to 2.5s from ready on its own recast, which it waits
 for (below); a release is sent once and never again, refused or not. **It never
 waits long on a recast**, which is what made Selindrile's MiniQueue unusable: a
-press whose own recast runs more than two seconds past the lock goes out and the game
+press whose own recast runs more than 2.5 seconds past the lock goes out and the game
 refuses it, and a held press whose recast is that far off when the lock clears is
 dropped. A press whose recast ends inside
 the lock running is held all the same (Kevin, 2026-11-01): the wait is then the
 lock's, and sent it could only be refused, as all 16 of Cure IV's were. So is one
-whose recast ends within two seconds AFTER the lock (Kevin, 2026-11-07: Shell V cast on
+whose recast ends within 2.5 seconds AFTER the lock (Kevin, 2026-11-07: Shell V cast on
 target after target ends its recast just past its lock, and one sent at +2.45 was
 refused; it was a second until 2026-11-08, when Shell V without haste ended its
-recast 1.28 to 1.31s past the lock eleven times of eleven, each sent and refused), and its release then waits for the recast. While it waits, a press or
+recast 1.28 to 1.31s past the lock eleven times of eleven, each sent and refused, and two seconds until 2026-12-23, when Addle II cast on one mob and then the next had ended its recast 2.27 or 2.28s past the lock four times of four, each sent and lost: "Raise to 2.5s"), and its release then waits for the recast. While it waits, a press or
 an OK treats the queue as engaged though `busy()` stays false (Kevin, 2026-11-08:
 read as idle, a mash of the slot went out beside it): a newer one replaces it, unless
-its own recast runs more than two seconds on, which goes out as against a lock of
+its own recast runs more than 2.5 seconds on, which goes out as against a lock of
 nothing. A cast still running counts as a lock of nothing too, its own still to
 come. **With nothing busy and nothing held on its recast, a press is judged against a
-lock of nothing too** (Kevin, 2026-11-25: "Yes, hold it"): one two seconds or less from
+lock of nothing too** (Kevin, 2026-11-25: "Yes, hold it"): one 2.5 seconds or less from
 ready is held for its recast and goes when the recast reads ready, a cursor's OK the
 same. It went as pressed until then, and GearSwap's `check_recast` aborts a spell sent
 with more than 0.8s of recast left, with a line of chat (`Abort: [<spell>] waiting on
@@ -576,7 +576,7 @@ and others, 37 in all) GearSwap cast the next tier down in the press's place ins
 aborting; held, such a press now waits for the tier that was pressed, as one in a lock
 always did. One 0.7s or less from ready still goes as
 it is (Kevin's pick), since 13 of 13 with 0.73s or less left went and started, and one
-more than two seconds off goes out as before. **Seen in a live client for a cursor's OK**
+more than 2.5 seconds off goes out as before. **Seen in a live client for a cursor's OK**
 (Kevin's run of 2026-11-25 on `15738b7`, row 53 of the plan): three of Haste II 1.18 to
 1.62s from ready were held; two went when the recast read ready, 5.00 and 5.01s after the
 last finish, and started, and the third he OK'd again 0.05s from ready, which went 0.05s
@@ -586,7 +586,7 @@ ready went as pressed and started. **And held** (Kevin's run of 2026-12-09 on `6
 Absorb-ACC 1.50s from ready was held, went 1.51s on as its recast read ready, and started. An
 ability had been held the same way on 2026-12-06, a Haste Samba 1.52s from ready, which landed.
 GearSwap aborts an ability above 0.5s, so one 0.5 to 0.7s from ready, which goes as pressed, is
-still lost as it was. **The grace is unverified in a live client at two seconds** (row 34 of the plan). The
+still lost as it was. **The grace is unverified in a live client at 2.5 seconds** (rows 34 and 68 of the plan). The
 `not held` and `dropped ... on recast` lines in `debug` say the recast and lock left, which
 is how the margin was measured. Three rules beside that one
 (Kevin, 2026-10-31): the four ABILITY recasts a charged family shares read as no
@@ -610,7 +610,7 @@ tapped 24 times over 4.3s, was cast again as its recast came up 0.35s after its
 lock (2026-11-30), and under Sekkanoki one tap of Entropy 0.06s after its start went
 again 2.4s after the finish and took the TP Cross Reaper was pressed for
 (2026-11-29). So another press of what the bar last sent and the game took, at the
-same target, queues nothing while that action is in its own lock, nor for the two
+same target, queues nothing while that action is in its own lock, nor for the 2.5
 seconds after the lock while its recast still runs, where it was waited on, went
 as it was 0.7s or less from ready, or was sent to be refused; `debug` says
 `swallowed <name>, a repeat (lock <n>s)` or `(recast <n>s)`. A press made once the
@@ -685,7 +685,33 @@ It is never held in the place of a press held for its own sake, which the cast's
 finish would lose with it (`swallowed <name>, a repeat (<other> is held)`).
 "The same target" is the id the press was pinned to, so `<t>` moved to another mob
 and a cursor's other pick (Shell V on target after target) are held as ever, as is
-another action. It is the bar's own press alone - sent on its way, released from a
+another action. **A spell's or an ability's pick of that same target is no repeat where
+its cursor was raised after the cast before it finished** (Kevin, 2026-12-23: "Hold the
+re-pick", and then "Cursor raised after"): it is judged as any pick is. So it is held to
+the lock's end or its recast, goes at once after the lock 0.7s or less from ready, and
+on a recast more than 2.5s past the lock goes out to be refused, where it was swallowed
+without a word. In his run of 2026-12-22 on `69a0105` Silence was resisted and picked
+again eight times, and Cure IV on himself twice, each cursor raised 1.02 to 2.13s after
+the cast's finish and OK'd 1.84 to 2.51s after it, and each `swallowed <name>, a repeat
+(lock <n>s)`; each Silence was cast on a third cursor 3.27 to 4.97s after that finish.
+He reported it as a recast that "didn't go off". **A cursor raised before the finish
+keeps the rule, whenever its OK lands.** Eleven times that night he picked a spell again
+at the same target while it was still casting, nine of them OK'd 0.17 to 0.64s before
+its finish; each was held and let go at the finish, as ever. OK'd a moment later, each
+would have been held for a second cast under the first form of this rule, which went by
+the OK alone (from its review). The cursor's time is that of the press that last said
+what OK will cast, so the slot pressed again under its own arrow after the finish counts
+as raised then (the author's reading). The cost, his to take: a cursor raised during the
+cast and OK'd on seeing a resist is still swallowed, for as long as a tap would be. A
+finish that was only counted, lag having lost the packet, is no finish for this: nothing
+has been seen of the cast by then, so a pick made after the count stays a repeat until
+the real finish comes, if it does (from its reviews: held, such a pick took the place of
+another held press and could be lost with it). A pick of what is still unanswered is swallowed as before, and a plain slot's
+press keeps the rule. A weaponskill's pick keeps it whole, its TP rule included, as do an
+item's and a ranged attack's, while a pet command's is an ability's, as its packet is:
+he was asked of "a spell or ability", and the rest is the author's reading, his to change.
+**Unverified in a live client** (row 69 of the plan). It is the bar's own press alone -
+sent on its way, released from a
 hold, or let through on a recast nearly up - and a start or a finish is taken for it
 only where it is of the press's kind and, where the resources name the id, of its
 name: GearSwap's buff in a weaponskill's place and its lower tier for a spell are
@@ -721,7 +747,7 @@ and a mash through its cast is held and released as it was. **Open, Kevin's call
 with the `tier=auto` slot: the hold of a press made during the cast, for a cast cut
 short, is the old behaviour kept and was not asked of him in so many words. The cost,
 accepted: a single tap made in
-the lock to queue the same action again is lost, about six in that log. **Seen in a
+the lock to queue the same action again is lost, about six in that log (a spell's or an ability's pick raised after the finish is held, since 2026-12-23). **Seen in a
 live client** (Kevin's run of 2026-12-01 on `f9fabbc`, row 59 of the plan): of 11
 Sekkanoki uses nine were two different weaponskills, each once, the second leaving
 2.42 to 2.48s after the first's finish, two of them through taps of the first the
@@ -911,7 +937,7 @@ ignores, and `queue.on_text` takes the second number: the line is blocked, so
 your target never moves, and the real `/ma "..."` is held for that id, or sent at
 once if the lock has cleared (and no held press waits on its recast, and its own is
 ready or 0.7s or less from it) or the recast
-outlasts it by more than two seconds. It is sent under a word that names the pick,
+outlasts it by more than 2.5 seconds. It is sent under a word that names the pick,
 as every pinned press is (above), never under the id (Kevin, 2026-11-25): `<lastst>`
 is the one a pick is expected under, `<me>` or a party member's own word where it is
 one of those, `<t>` where it is your target. The game takes a pick for `<lastst>`
@@ -1461,7 +1487,7 @@ there - only the white was mapped while the ladders alone read it, none of
 them casting black magic - so Fire IV without Addendum: Black steps to Fire
 III. MP is NOT asked (Kevin), for the reason the ladders do not ask it.
 **On cooldown** is the queue's to judge, in two answers. What sends the walk
-DOWN is a recast FAR OFF (`queue.far_off`): one running more than two seconds
+DOWN is a recast FAR OFF (`queue.far_off`): one running more than 2.5 seconds
 past the lock - past now, with nothing locked or the queue off - which is the
 grace the queue waits a recast out for. A cast still in progress counts as
 nothing locked, the queue's own rule (nothing says when a cast will end), so a
