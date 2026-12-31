@@ -28,8 +28,9 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 --[[ The extensible open-action table: name -> how to open that game UI.
 
-     An entry opens with either a slash `command` (sent as `input <command>`,
-     instant from any hold state) or a `chord` of key names injected through
+     An entry opens with either a slash `command` (typed into the chat line and
+     sent with Enter, never handed to `input` - see typed_command in
+     actions.lua) or a `chord` of key names injected through
      Windower's `setkey` console command (for game UI with no slash command).
      Exactly one of the two, never both. A chord is HELD - see CHORD_HOLD in
      actions.lua - because the client samples the keyboard once a frame and
@@ -61,7 +62,7 @@ local openers = {
   linkshell = { command = "/sea all linkshell", icon = "party-member" },
   linkshell2 = { command = "/sea all linkshell2", icon = "party-member" },
   flist = { command = "/flist", icon = "party-member" },
-  map = { command = "/map", icon = "map" }, -- needs in-client verification: a wrong slash command fails silently
+  map = { command = "/map", icon = "map" },
 }
 
 return openers

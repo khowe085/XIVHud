@@ -170,6 +170,20 @@ describe("crossbar enchanted", function()
     end)
   end)
 
+  describe("is_gear", function()
+    it("is an item with slots, in whatever shape they came", function()
+      assert.is_true(enchanted.is_gear({ slots = { [13] = true, [14] = true } }))
+      assert.is_true(enchanted.is_gear({ slots = 2 ^ 13 + 2 ^ 14 }))
+      assert.is_true(enchanted.is_gear({ slots = "ring1" }), "a shape equip_slots cannot read is still slots")
+    end)
+
+    it("is no item without them, and nothing that is no item", function()
+      assert.is_false(enchanted.is_gear({ en = "Silent Oil" }))
+      assert.is_false(enchanted.is_gear(nil))
+      assert.is_false(enchanted.is_gear("garbage"))
+    end)
+  end)
+
   describe("collect", function()
     local BAGS = {
       [0] = { id = 0, name = "Inventory", equippable = true },
