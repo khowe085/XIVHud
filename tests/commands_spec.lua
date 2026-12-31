@@ -314,11 +314,17 @@ describe("commands", function()
       assert_error(parse("assist", "Bob", "Smith"), "//hud assist [<target>]")
     end)
 
-    it("no longer knows the removed cast retry and weaponskill gate verbs", function()
-      for _, verb in ipairs({ "retry", "wsgate" }) do
-        assert.is_nil(commands.reserved[verb], verb)
-        assert.are_not.equal("tune", parse(verb).action, verb)
-      end
+    it("no longer knows the removed cast retry verb", function()
+      assert.is_nil(commands.reserved.retry)
+      assert.are_not.equal("tune", parse("retry").action)
+    end)
+
+    -- The gate that went with the retry is back as a range and nothing else
+    -- (Kevin, 2026-12-28).
+    it("passes wsgate through as a tuning verb, and reserves it", function()
+      assert.is_true(commands.reserved.wsgate)
+      assert.are.same({ action = "tune", verb = "wsgate", words = {} }, parse("wsgate"))
+      assert.are.same({ action = "tune", verb = "wsgate", words = { "12" } }, parse("WsGate", "12"))
     end)
 
     it("passes the tuning verbs through with their words", function()

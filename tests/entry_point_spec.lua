@@ -904,8 +904,10 @@ describe("entry point", function()
       assert.is_nil(boot.core_deps.get_mob_by_target, "core reads no target")
     end)
 
-    it("hands the action service no mob table: the queue takes a death from the game's message alone", function()
-      assert.is_nil(boot.service_deps.get_mob_by_id)
+    -- For the weaponskill range gate's distance and nothing else: the queue
+    -- still takes a death from the game's message alone.
+    it("hands the action service the mob table through the player service, for the range gate", function()
+      assert.are.equal(boot.ctxs.targetbar.get_mob_by_id, boot.service_deps.get_mob_by_id)
     end)
 
     it("reads its tuning off core's own config", function()

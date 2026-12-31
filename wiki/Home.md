@@ -150,6 +150,7 @@ per character`.
 | `//hud buffs <component> ...` | a component's buff order and filter settings (see below) |
 | `//hud draw`, `mr`, `warp`, `sneak`, `invisible`, `reraise`, `assist` | the bars' built-in actions (see Action commands below) |
 | `//hud delay [<seconds>]` | the mount and warp countdown, shared by the crossbar and hotbar; without a number it prints the current value (see Action commands below) |
+| `//hud wsgate [<yalms>]` | how far off a target may be before a weaponskill pressed at it is cancelled; without a number it prints the current value (see Action commands below) |
 | `//hud queue [on\|debug\|off]` | hold a bar press made during a cast or the moment after it, and send it when you can act; on by default. Without a word it prints the current setting (see [The action queue](#the-action-queue)) |
 | `//hud queue lock [<kind> [<seconds>]]` | how long the queue waits after each kind of action |
 | `//hud hidecutscene [on\|off]` | hide the HUD during cutscenes; on by default, and a change applies at once. Without a word it prints the current setting |
@@ -246,7 +247,7 @@ set, with the same limits, so anything you change here you can also type. A
 control at its limit does nothing, and a press that slides off a control
 before release does nothing either.
 
-`global` holds the travel delay and the action queue and its waits (see
+`global` holds the travel delay, the weaponskill range check's distance, and the action queue and its waits (see
 [Action commands](#action-commands)), whether the HUD
 hides during cutscenes,
 the [gamepad bridge](gamepad.md)'s switch, unless `//hud gamepad` says the
@@ -294,6 +295,7 @@ or the console too, and their settings are shared by both bars.
 | `//hud reraise` | the best reraise you can get right now: Reraise IV, III, II or I if you can cast it (a scholar needs Addendum: White or Enlightenment up), then a Wh. Rarab Cap +1, then a Super Reraiser, Hi-Reraiser, Reraiser or Instant Reraise from your inventory, then a Reraise Ring, Earring, Hairpin or Gorget - gear only if your job can wear it, equipped and waited out for you the way an enchanted item is. Refused while Reraise is already on, since the game cannot say which tier you have. No countdown. |
 | `//hud assist [<target>]` | the game's `/assist`: target what another player is targeting. With a target it sets whom - a name (`//hud assist Bob`) or a target in brackets (`//hud assist <p1>`) - and alone it assists them; while you are engaged it moves your fight to the monster they are on, if your party or alliance has claimed it (seen working twice in a live client). Set again after restarting the game or reloading the addon. See [`assist`](components/crossbar.md#built-ins) on the crossbar page |
 | `//hud delay [<seconds>]` | how long a mount or warp counts down before it goes; fractions are fine, there is no upper limit, and `0` switches the countdown off |
+| `//hud wsgate [<yalms>]` | how far off a target may be before a melee weaponskill pressed at it is cancelled, with a line in chat: 10 by default, fractions are fine, and `0` switches it off. Without a number it prints the current value (see Weaponskills under [The action queue](#the-action-queue)) |
 | `//hud queue [on\|debug\|off]` | [the action queue](#the-action-queue); without a word it prints the current setting. `debug` also writes each step to `debug.log` in the addon's folder |
 | `//hud queue lock [<kind> [<seconds>]]` | how long the queue waits after each kind of action, 0 to 5 seconds in tenths. Alone it lists them all; with only a kind it prints that one |
 
@@ -327,7 +329,8 @@ off, every press goes at once and the game decides.
   you can act, ahead of any press being held.
 - **One press.** Only one press is held, across both bars, and a newer one
   replaces it. A held press is sent once, and not again if the game refuses
-  it. Nothing is said in chat when a press is held or dropped.
+  it. Nothing is said in chat when a press is held or dropped, bar the range
+  check's line (below).
 - **Pressing again.** Extra taps of a slot are not queued: tap it a few times
   and its action goes once. Pressing the same action at the same target again
   does nothing while the game has yet to answer the first press, while that
@@ -375,9 +378,30 @@ off, every press goes at once and the game decides.
   under Amnesia or Impairment, dead, or doing something other than standing or
   fighting (resting, mounted, in a cutscene) - and for one pressed in the three
   seconds after the game reports its target dead, which is not sent at the
-  corpse, where the slot is aimed at `<t>`, `<bt>` or a cursor. Range is not
-  checked: a weaponskill pressed out of range still goes, and the game answers
-  it.
+  corpse, where the slot is aimed at `<t>`, `<bt>` or a cursor.
+- **A weaponskill at the wrong target.** A melee weaponskill pressed at a
+  target more than 10 yalms away is not sent, and chat says why, once per
+  target however much you tap: `Savage Blade cancelled - <mob> is 14.20 yalms
+  away (wsgate 10)`. That is for a target that changed under your taps - the
+  mob died and the game picked another across the room - where the weaponskill
+  would fire anyway and waste its TP. Once one has been cancelled, the taps
+  that follow stay cancelled at that mob, even after it has come inside 10
+  yalms, until one of your own melee swings goes off at it or you stop tapping
+  for half a second: a mob 9 yalms off is as far out of a weaponskill's reach
+  as one 12 off, so letting the taps through as it crossed the line would
+  waste the TP after all. Keep tapping as you run in, and the weaponskill goes
+  after your first swing. It is not a check of your reach: 10 yalms is well
+  past any ordinary melee range, so a single weaponskill pressed a few steps
+  too far still goes, and the game answers it. `//hud wsgate <yalms>` moves
+  the distance, which is the one the target bar prints, and `//hud wsgate 0`
+  switches the check off; raise it if a very large monster you can hit from
+  further is being refused. It judges slots aimed at `<t>`, `<bt>` or a
+  cursor, and slots bound with no target, which the game aims at `<t>`. Bow
+  and gun weaponskills, the few melee ones thrown from range (Mistral Axe,
+  Bora Axe, Gust Slash, Cyclone) and the ones you use on yourself (Starlight,
+  Moonlight, Dagan, Myrkr) are never measured. Like the rest of this list it
+  is the queue's doing: with `//hud queue off` nothing is checked, and `//hud
+  wsgate` says so.
 - **Spells at a dead monster.** A spell pressed in the three seconds after the
   game reports its target dead is not sent either, where that target is a
   monster (or a pet, a Trust or an NPC) and the slot is aimed at `<t>`, `<bt>`
@@ -397,8 +421,9 @@ off, every press goes at once and the game decides.
 - **Cursor slots.** A slot that opens a cursor (`<st>`, `<stpc>` and the like)
   is decided when you press OK rather than when you press the slot, so you can
   pick your target during a cast and press OK whenever you like. OK is then
-  judged as a press is: a weaponskill under 1000 TP, one you cannot use, or
-  one aimed at a target the game has just reported dead sends nothing, nor
+  judged as a press is: a weaponskill under 1000 TP, one you cannot use, one
+  aimed at a target the game has just reported dead or one past the range
+  check's distance sends nothing, nor
   does a spell aimed at a monster it has just reported dead, an action
   whose recast outlasts the lockout by more than 2.5 seconds goes at once, and
   otherwise it is held or goes
@@ -443,7 +468,9 @@ off, every press goes at once and the game decides.
   cutscene that hides the HUD; opening `//hud layout`, `//hud config` or edit
   mode; anything that reloads a bar - a reset, a slot switch, a copy, a login;
   switching the queue off or unloading the addon; the target of a held
-  weaponskill dying, or the monster a held spell is aimed at; and 30 seconds
+  weaponskill dying, or the monster a held spell is aimed at; a held melee
+  weaponskill's target being past the range check's distance when it would
+  go; and 30 seconds
   passing, held or waiting for a ranged attack or an unknown action to end. A
   press made while `//hud config` is open goes at once; in layout or edit
   mode, or while the HUD is hidden, the bars fire nothing anyway.
@@ -649,6 +676,7 @@ the broken file (see [Troubleshooting](#troubleshooting)).
 | `hideCutscene` | `true` | hide the HUD during cutscenes and the NPC conversations that lock your character (`//hud hidecutscene on\|off`) |
 | `config_pos` | centred | where you last dragged the settings window to |
 | `delay` | `5` | seconds a mount or warp counts down before it goes |
+| `wsgate` | none | yalms past which a melee weaponskill's target is too far for it to be sent (`//hud wsgate`); `0` switches the check off, and with nothing set the shipped 10 applies |
 | `queue` | `"on"` | the action queue: `"off"`, `"on"` or `"debug"` (`//hud queue`) |
 | `queue_locks` | none | your own queue waits, by kind (`//hud queue lock`); a kind not listed uses the shipped length |
 

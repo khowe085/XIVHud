@@ -94,6 +94,10 @@ local function world(opts)
     dead = opts.dead,
     -- AutoSpellTier's walk, where a spec stands one in.
     lower = opts.lower,
+    -- The weaponskill range gate's answer, where a spec stands one in.
+    too_far = opts.too_far,
+    -- How far off a mob is by that gate's reading, for the debug log.
+    distance = opts.distance,
   })
   return queue, env
 end
@@ -5307,6 +5311,161 @@ describe("the action queue", function()
     end)
   end)
 
+  --[[ The weaponskill range gate (lib/actionbar/wsgate) is the service's to
+       judge by: a weaponskill pressed at a target too far off to be the one
+       meant goes nowhere, where it would fire and spend its TP for nothing
+       (Kevin, 2026-12-28). The queue asks it where it asks what else stops a
+       weaponskill - at the press, at a cursor's OK and at a release - and
+       last, so a press under its TP or at a corpse is no business of it. ]]
+  describe("a press the range gate refuses", function()
+    local BLADE = { type = "ws", action = "Savage Blade", target = "t" }
+    local BLADE_COMMAND = 'input /ws "Savage Blade" <t>'
+    local MONSTER = 17000001
+    local REASON = "out of range (17000001 is 12.00 yalms off, wsgate 10)"
+    -- The binder's default row: no target bound, so nothing is pinned, and the
+    -- gate reads <t> for it itself.
+    local UNAIMED = { type = "ws", action = "Savage Blade" }
+    local UNAIMED_COMMAND = 'input /ws "Savage Blade"'
+
+    -- A queue whose gate refuses what is aimed at MONSTER while `far` holds,
+    -- with what the gate was asked.
+    local function gated(mode)
+      local gate = { far = true, asked = {} }
+      local queue, env = world({
+        mode = mode,
+        too_far = function(record, target)
+          gate.asked[#gate.asked + 1] = { record.action, target }
+          return gate.far and target == MONSTER and REASON or nil
+        end,
+      })
+      env.player.vitals = { tp = 3000, hp = 1500 }
+      env.pinned = MONSTER
+      return queue, env, gate
+    end
+
+    it("goes nowhere while nothing is busy", function()
+      local queue = gated()
+      local taken, instead = queue.press(BLADE, BLADE_COMMAND)
+      assert.is_true(taken)
+      assert.is_nil(instead)
+      assert.is_false(queue.busy())
+    end)
+
+    it("is not held either, and leaves what was held alone", function()
+      local queue = gated()
+      start_cast(queue)
+      queue.press(spell("Stone"), command("Stone"))
+      assert.is_true(queue.press(BLADE, BLADE_COMMAND))
+      assert.are.equal(command("Stone"), queue.held().command)
+    end)
+
+    it("goes as ever where the gate says nothing", function()
+      local queue, _, gate = gated()
+      gate.far = false
+      assert.is_false(queue.press(BLADE, BLADE_COMMAND))
+      assert.is_true(queue.busy())
+    end)
+
+    it("is asked with the press and the id its target stood for", function()
+      local queue, _, gate = gated()
+      queue.press(BLADE, BLADE_COMMAND)
+      assert.are.same({ { "Savage Blade", MONSTER } }, gate.asked)
+    end)
+
+    it("is not asked of a weaponskill under its TP", function()
+      local queue, env, gate = gated()
+      env.player.vitals = { tp = 500, hp = 1500 }
+      assert.is_true(queue.press(BLADE, BLADE_COMMAND))
+      assert.are.same({}, gate.asked)
+    end)
+
+    it("is not asked of one aimed at a target that has just fallen", function()
+      local queue, _, gate = gated()
+      falls(queue, MONSTER)
+      assert.is_true(queue.press(BLADE, BLADE_COMMAND))
+      assert.are.same({}, gate.asked)
+    end)
+
+    it("is judged at OK on a cursor", function()
+      local queue, _, gate = gated()
+      queue.press({ type = "ws", action = "Savage Blade", target = "stnpc" }, 'input /ws "Savage Blade" <stnpc>')
+      queue.on_text("/ta <stnpc>")
+      queue.on_text("/ta 17000001")
+      local kept, instead = queue.on_text("/ta 17000001")
+      assert.is_true(kept)
+      assert.is_nil(instead)
+      assert.is_nil(queue.held())
+      assert.are.same({ { "Savage Blade", MONSTER } }, gate.asked)
+    end)
+
+    it("drops a held press whose target is out of range by the release", function()
+      local queue, env, gate = gated("debug")
+      gate.far = false
+      finish_cast(queue)
+      assert.is_true(queue.press(BLADE, BLADE_COMMAND))
+      assert.are.equal(BLADE_COMMAND, queue.held().command)
+      gate.far = true
+      env.now = env.now + 2.71
+      assert.is_nil(queue.step())
+      assert.is_nil(queue.held())
+      assert.is_not_nil(logged(env):find("dropped Savage Blade: " .. REASON, 1, true), logged(env))
+    end)
+
+    it("says why in debug", function()
+      local queue, env = gated("debug")
+      queue.press(BLADE, BLADE_COMMAND)
+      assert.is_not_nil(logged(env):find("swallowed Savage Blade, " .. REASON, 1, true), logged(env))
+    end)
+
+    describe("bound with no target", function()
+      -- A queue whose gate refuses a press that comes with no id while `far`
+      -- holds, with how often it was asked that way.
+      local function unaimed(mode)
+        local gate = { far = true, asked = 0 }
+        local queue, env = world({
+          mode = mode,
+          too_far = function(_, target)
+            if target ~= nil then
+              return nil
+            end
+            gate.asked = gate.asked + 1
+            return gate.far and REASON or nil
+          end,
+        })
+        env.player.vitals = { tp = 3000, hp = 1500 }
+        return queue, env, gate
+      end
+
+      it("is asked of the gate with no id, and goes nowhere where the gate refuses it", function()
+        local queue, _, gate = unaimed()
+        assert.is_true(queue.press(UNAIMED, UNAIMED_COMMAND))
+        assert.are.equal(1, gate.asked)
+        assert.is_false(queue.busy())
+      end)
+
+      it("is asked again at a held press's release, and dropped where the gate refuses it then", function()
+        local queue, env, gate = unaimed("debug")
+        gate.far = false
+        finish_cast(queue)
+        assert.is_true(queue.press(UNAIMED, UNAIMED_COMMAND))
+        assert.are.equal(UNAIMED_COMMAND, queue.held().command)
+        gate.far = true
+        env.now = env.now + 2.71
+        assert.is_nil(queue.step())
+        assert.is_nil(queue.held())
+        assert.are.equal(2, gate.asked)
+        assert.is_not_nil(logged(env):find("dropped Savage Blade: " .. REASON, 1, true), logged(env))
+      end)
+    end)
+
+    it("refuses nothing where the service handed the queue no gate", function()
+      local queue, env = world()
+      env.player.vitals = { tp = 3000, hp = 1500 }
+      env.pinned = MONSTER
+      assert.is_false(queue.press(BLADE, BLADE_COMMAND))
+    end)
+  end)
+
   describe("a weaponskill under 1000 TP", function()
     local BLADE = { type = "ws", action = "Savage Blade", target = "t" }
     local BLADE_COMMAND = 'input /ws "Savage Blade" <t>'
@@ -6718,6 +6877,101 @@ describe("the action queue", function()
       queue.on_action(start_of(7, 42))
       queue.on_action(too_far())
       assert.is_not_nil(logged(env):find("finish weaponskill naming no spell, message 78, lock 2.40s", 1, true))
+    end)
+
+    --[[ How far off a weaponskill's target is, as its packet leaves and where
+         the game calls it too far away (Kevin, 2026-12-30: "Yes, log
+         distances"). Twelve were lost to a target that changed in his log of
+         2026-12-28 to 12-30, and nothing in it could say how far off any of
+         those mobs was, so nothing could say what range the gate wants. The
+         range gate reads it, and in debug alone. ]]
+    describe("a weaponskill's distance", function()
+      -- A queue in debug over a gate that reads every mob `yalms` off, and
+      -- the ids it was asked for.
+      local function measured(yalms)
+        local asked = {}
+        local queue, env = world({
+          mode = "debug",
+          distance = function(id)
+            asked[#asked + 1] = id
+            return yalms
+          end,
+        })
+        return queue, env, asked
+      end
+
+      it("is written as the weaponskill leaves, whoever sent it", function()
+        local queue, env, asked = measured(4.321)
+        queue.on_outgoing(0x01A, outgoing_action(WEAPONSKILL, 42, MOB))
+        assert.is_not_nil(logged(env):find("weaponskill at 17000001, 4.32 yalms off", 1, true), logged(env))
+        assert.are.same({ MOB }, asked)
+      end)
+
+      it("is not written for a spell or an ability that leaves", function()
+        local queue, env, asked = measured(4)
+        queue.on_outgoing(0x01A, outgoing_action(MAGIC, 1, MOB))
+        queue.on_outgoing(0x01A, outgoing_action(ABILITY, 1, MOB))
+        assert.is_nil(logged(env):find("yalms off", 1, true), logged(env))
+        assert.are.same({}, asked)
+      end)
+
+      it("is not written where the client cannot say it", function()
+        local queue, env = measured(nil)
+        queue.on_outgoing(0x01A, outgoing_action(WEAPONSKILL, 42, MOB))
+        assert.is_nil(logged(env):find("yalms off", 1, true), logged(env))
+      end)
+
+      it("is not asked for a weaponskill whose packet names no target", function()
+        local queue, _, asked = measured(4)
+        queue.on_outgoing(0x01A, outgoing_action(WEAPONSKILL, 42, 0))
+        assert.are.same({}, asked)
+      end)
+
+      it("is written where the game calls a weaponskill that started too far away", function()
+        local queue, env = measured(6.3)
+        queue.on_action(weaponskill_at(MOB))
+        queue.on_action(too_far())
+        assert.is_not_nil(logged(env):find("too far away: 17000001, 6.30 yalms off", 1, true), logged(env))
+      end)
+
+      -- The start never came for two of the twelve: the answer alone did.
+      it("is written where that answer comes with no start seen, by the mob it names", function()
+        local queue, env = measured(6.3)
+        local answer = too_far()
+        answer.targets[1].id = MOB
+        queue.on_action(answer)
+        assert.is_not_nil(logged(env):find("too far away: 17000001, 6.30 yalms off", 1, true), logged(env))
+      end)
+
+      it("is not written for a paralysis round, which takes the same shape", function()
+        local queue, env = measured(6.3)
+        local round = paralyzed_round()
+        round.targets[1].id = MOB
+        queue.on_action(round)
+        assert.is_nil(logged(env):find("too far away", 1, true), logged(env))
+      end)
+
+      it("is never read outside debug", function()
+        local asked = 0
+        local queue = world({
+          distance = function()
+            asked = asked + 1
+            return 4
+          end,
+        })
+        queue.on_outgoing(0x01A, outgoing_action(WEAPONSKILL, 42, MOB))
+        queue.on_action(weaponskill_at(MOB))
+        queue.on_action(too_far())
+        assert.are.equal(0, asked)
+      end)
+
+      it("is skipped with nothing to read it with", function()
+        local queue, env = world({ mode = "debug" })
+        queue.on_outgoing(0x01A, outgoing_action(WEAPONSKILL, 42, MOB))
+        queue.on_action(weaponskill_at(MOB))
+        queue.on_action(too_far())
+        assert.is_nil(logged(env):find("yalms off", 1, true), logged(env))
+      end)
     end)
 
     it("says a finish naming another spell was ignored after a start's wait", function()

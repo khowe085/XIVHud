@@ -49,6 +49,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 local new_actions = require("lib/actionbar/actions")
 local new_assist = require("lib/actionbar/assist")
 local new_queue = require("lib/actionbar/queue")
+local new_wsgate = require("lib/actionbar/wsgate")
 local new_spell_tier = require("lib/actionbar/spell_tier")
 local new_travel = require("lib/actionbar/travel")
 local new_enchanteditem = require("lib/actionbar/enchanteditem")
@@ -855,6 +856,28 @@ local function new(deps)
     return lowered, plan.command
   end
 
+  --[[ The weaponskill range gate (lib/actionbar/wsgate): a melee weaponskill
+       aimed at a target further off than core.lua's `wsgate` goes nowhere,
+       and chat says why. The queue asks it with the id a press was pinned
+       to, and it reads <t> itself for a weaponskill bound with no target.
+       The mob table is read here for a distance and a name and for nothing
+       else: a death is still the game's message's to say. It is told of
+       every action packet (on_chunk), for the melee round that ends a mash
+       it has cancelled. ]]
+  self.wsgate = new_wsgate({
+    config = config,
+    now = frame_now,
+    get_player = get_player,
+    get_mob_by_id = deps.get_mob_by_id,
+    current_target = function()
+      return selected_id("t")
+    end,
+    weaponskill = function(action)
+      return self.find_resource("weapon_skills", action)
+    end,
+    say = say,
+  })
+
   queue = new_queue({
     no_packets = deps.no_packets,
     now = frame_now,
@@ -895,6 +918,8 @@ local function new(deps)
       return selected_id("st") ~= nil
     end,
     target_id = selected_id,
+    too_far = self.wsgate.refuse,
+    distance = self.wsgate.distance,
   })
   self.queue = queue
 
@@ -1623,6 +1648,7 @@ local function new(deps)
         skillchain.on_action(parsed)
         queue.on_action(parsed)
         assist.on_action(parsed)
+        self.wsgate.on_action(parsed)
       end
     elseif SC_CHUNKS[id] then
       skillchain.on_chunk(id, data, parsed)

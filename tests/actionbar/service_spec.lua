@@ -44,7 +44,12 @@ local function resources()
       [688] = { id = 688, en = "Foot Kick", recast_id = 102 },
       [251] = { id = 251, en = "Ready", recast_id = 255 },
     },
-    weapon_skills = { [42] = { id = 42, en = "Savage Blade", skill = 4 } },
+    -- `range` 2 is a melee weaponskill's; a bow's or a gun's carries more.
+    -- `targets` 32 is an enemy.
+    weapon_skills = {
+      [42] = { id = 42, en = "Savage Blade", skill = 4, range = 2, targets = 32 },
+      [219] = { id = 219, en = "Leaden Salute", skill = 26, range = 12, targets = 32 },
+    },
     skills = { [4] = { id = 4, en = "Sword" } },
     items = {
       [4181] = { id = 4181, en = "Instant Warp" },
@@ -2173,7 +2178,7 @@ describe("the action service", function()
       local defaults = service.config_defaults()
       assert.are.equal(5, defaults.delay)
       assert.is_nil(defaults.retry, "the cast retry is gone")
-      assert.is_nil(defaults.wsgate, "the weaponskill gate is gone")
+      assert.is_nil(defaults.wsgate, "the weaponskill gate's range is unseeded, so the shipped one can move")
     end)
   end)
 
@@ -2294,6 +2299,159 @@ describe("the action service", function()
         service.on_chunk(MESSAGE, fell, nil)
         service.tick()
         assert.is_false(service.queue.busy())
+      end)
+    end)
+
+    --[[ The weaponskill range gate (lib/actionbar/wsgate): a melee weaponskill
+         fired at a target further off than core.lua's `wsgate` is not sent,
+         and chat says so once for that target (Kevin, 2026-12-28). ]]
+    describe("a weaponskill at a target out of range", function()
+      local BLADE = { type = "ws", action = "Savage Blade", target = "t" }
+      local BLADE_COMMAND = 'input /ws "Savage Blade" <t>'
+      local MOB = 17000001
+
+      -- A service whose target is MOB, `yalms` off by the client's mob table,
+      -- which gives the square of a distance.
+      local function facing(yalms)
+        local service, env = queued()
+        env.target = { id = MOB }
+        env.mobs = { [MOB] = { id = MOB, name = "Biune Umbril", distance = yalms * yalms } }
+        return service, env
+      end
+
+      it("is not sent, and chat says why", function()
+        local service, env = facing(12)
+        service.fire(BLADE, {})
+        assert.are.same({}, env.commands)
+        assert.are.same({ "Savage Blade cancelled - Biune Umbril is 12.00 yalms away (wsgate 10)" }, env.chat)
+      end)
+
+      it("says so once however the slot is mashed", function()
+        local service, env = facing(12)
+        for _ = 1, 4 do
+          service.fire(BLADE, {})
+        end
+        assert.are.same({}, env.commands)
+        assert.are.equal(1, #env.chat)
+      end)
+
+      it("is sent inside the range, and nothing is said", function()
+        local service, env = facing(9)
+        service.fire(BLADE, {})
+        assert.are.same({ BLADE_COMMAND }, env.commands)
+        assert.are.same({}, env.chat)
+      end)
+
+      it("is measured by the range in core's config", function()
+        local service, env = facing(12)
+        env.config.wsgate = 15
+        service.fire(BLADE, {})
+        assert.are.same({ BLADE_COMMAND }, env.commands)
+      end)
+
+      it("is sent whatever the distance with the gate at zero", function()
+        local service, env = facing(40)
+        env.config.wsgate = 0
+        service.fire(BLADE, {})
+        assert.are.same({ BLADE_COMMAND }, env.commands)
+      end)
+
+      it("is sent where the resources give the weaponskill more than melee's range", function()
+        local service, env = facing(18)
+        service.fire({ type = "ws", action = "Leaden Salute", target = "t" }, {})
+        assert.are.same({ 'input /ws "Leaden Salute" <t>' }, env.commands)
+      end)
+
+      it("names its range for core's tuning", function()
+        local service, env = queued()
+        assert.are.equal(10, service.wsgate.range())
+        env.config.wsgate = 7
+        assert.are.equal(7, service.wsgate.range())
+      end)
+
+      -- The binder's default row binds no target, and the game aims such a
+      -- weaponskill at <t> (Kevin, 2026-12-30: "Measure <t>").
+      it("is measured against <t> where it is bound with no target", function()
+        local service, env = facing(12)
+        service.fire({ type = "ws", action = "Savage Blade" }, {})
+        assert.are.same({}, env.commands)
+        assert.are.same({ "Savage Blade cancelled - Biune Umbril is 12.00 yalms away (wsgate 10)" }, env.chat)
+      end)
+
+      it("is sent with no target bound and <t> inside the range", function()
+        local service, env = facing(9)
+        service.fire({ type = "ws", action = "Savage Blade" }, {})
+        assert.are.same({ 'input /ws "Savage Blade"' }, env.commands)
+      end)
+
+      -- Starlight, Moonlight, Dagan and Myrkr: a melee one's range in the
+      -- resources, and nobody to be near.
+      it("is sent whatever the distance where the resources aim it at yourself alone", function()
+        local service, env = facing(40)
+        env.res.weapon_skills[187] = { id = 187, en = "Myrkr", skill = 12, range = 2, targets = 1 }
+        service.fire({ type = "ws", action = "Myrkr", target = "t" }, {})
+        assert.are.same({ 'input /ws "Myrkr" <t>' }, env.commands)
+        assert.are.same({}, env.chat)
+      end)
+
+      --[[ A mash kept up while the mob comes nearer would fire the moment it
+           was inside the range, still out of reach (Kevin, 2026-12-30: "Until
+           a hit or a pause"). ]]
+      describe("mashed on after the gate has cancelled it", function()
+        -- A service that has just cancelled a tap at MOB, now six yalms off.
+        local function cancelled()
+          local service, env = facing(12)
+          service.fire(BLADE, {})
+          env.mobs[MOB].distance = 6 * 6
+          return service, env
+        end
+
+        it("stays cancelled though the mob has come inside the range", function()
+          local service, env = cancelled()
+          env.now = env.now + 0.2
+          service.fire(BLADE, {})
+          assert.are.same({}, env.commands)
+          assert.are.equal(1, #env.chat)
+        end)
+
+        it("is sent once the taps have stopped for half a second, by the frame clock", function()
+          local service, env = cancelled()
+          env.now = env.now + 0.5
+          service.fire(BLADE, {})
+          assert.are.same({ BLADE_COMMAND }, env.commands)
+        end)
+
+        it("is sent once a melee round of yours has landed on that mob", function()
+          local service, env = cancelled()
+          service.on_chunk(0x028, "raw", { actor_id = 777, category = 1, targets = { { id = MOB } } })
+          env.now = env.now + 0.2
+          service.fire(BLADE, {})
+          assert.are.same({ BLADE_COMMAND }, env.commands)
+        end)
+
+        it("is not sent for a round of someone else's at that mob", function()
+          local service, env = cancelled()
+          service.on_chunk(0x028, "raw", { actor_id = 888, category = 1, targets = { { id = MOB } } })
+          env.now = env.now + 0.2
+          service.fire(BLADE, {})
+          assert.are.same({}, env.commands)
+        end)
+      end)
+
+      -- For the debug log: how far off a weaponskill's target is as it leaves
+      -- (Kevin, 2026-12-30: "Yes, log distances").
+      it("gives the queue the gate's distance for a weaponskill that leaves", function()
+        local service, env = facing(4.5)
+        env.config.queue = "debug"
+        service.on_outgoing(
+          0x01A,
+          string.rep("\0", 4)
+            .. string.char(0x41, 0x66, 0x03, 0x01)
+            .. string.rep("\0", 2)
+            .. string.char(7, 0)
+            .. string.rep("\0", 16)
+        )
+        assert.is_not_nil(logged(env):find("weaponskill at 17000001, 4.50 yalms off", 1, true), logged(env))
       end)
     end)
 

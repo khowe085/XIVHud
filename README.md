@@ -83,6 +83,7 @@ Everything is under `//hud`. The most used:
 //hud slot <name>              switch to a named layout
 //hud draw | mr | warp | sneak | invisible | reraise   the bars' built-in actions (also bindable to a slot)
 //hud delay [<seconds>]        the mount and warp countdown, shared by the crossbar and hotbar
+//hud wsgate [<yalms>]         cancel a weaponskill pressed at a target further off than this
 //hud queue [on|debug|off]     hold a bar press through a cast and send it when you can act
 //hud hidecutscene [on|off]    hide the HUD during cutscenes
 //hud config                   the settings window: change settings with the mouse

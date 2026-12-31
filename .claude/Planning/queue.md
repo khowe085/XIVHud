@@ -756,6 +756,7 @@ start bracket the true lock. Every line is in `debug.log`.
 | 67 | With the queue in `debug` and `//hud assist <name>` naming a party member who is fighting: (a) engaged on another mob and locked on, press assist once; (b) mash it once you are on their mob; (c) press it while they have their cursor on a mob nobody has claimed, and on one another party is fighting; (d) press it while they have nothing targeted, and while they are too far to see; (e) press it while idle; (f) fighting the same mob as they are, target a party member and press it; (g) press it from too far for the game to switch you, walk into range and press it again; (h) press it once, and only once, inside the lock after a weaponskill; (i) press it once, and only once, straight after one of your own melee rounds, with no lock running | (a) `assist while engaged: <t> set to <id>` and, in either order with it, an `injected target <id>` line (the addon hears its own packet), `assist: <t> set to <id> again` each quarter second the cursor has not come, `assist: /attack <t> at <id> after <n>s`, then `out switch target <id>` and a `swing at <id>`: the cursor and the fight are both on their mob. (b) `<id> is under <t>, nothing sent` for each press, and no packet leaves. (c) `assist while engaged: <name>'s target is unclaimed, sent as it is`, or `is not your party's`: the cursor stays where it was and nothing is attacked. (d) `<name> has no target, sent as it is`, or `is not in range`, and nothing happens. (e) `out assist <id>` as before, and no `assist while engaged` line. (f) `assist while engaged: <t> set to <id>, the mob already fought`: the cursor comes back to the mob, no `out switch target` leaves and the fight goes on. (g) the first press as (a), with the game's own line for range and your swings still on the old mob; the second, made once a swing or a range line for the old mob has come, `<id> is under <t>, the fight is on <other>` and `assist: /attack <t> at <id>`, and the fight moves. Made sooner it says `is under <t>, nothing sent`, the addon's own switch packet counting as the fight until then. (h) as (a), with one or more `set to <id> again` lines if the first packet does not take, and the switch inside the second. (i) the same, if a packet can move the cursor by itself; if only a melee round does, `<t> never came to <id>` a second on, the cursor on their mob after your next round with no `/attack <t>` sent, and a second press then saying `<id> is under <t>, the fight is on <other>` and attacking. For every engaged press, read whether the cursor comes in the frame of a `swing at` line for the old mob | The engaged switch has run twice. 2026-12-21: the read, the packet and `/attack <t>` worked, on a second packet from a second press, 1.42s after the first. 2026-12-22, on `69a0105`: (a) in 0.37s, on the packet sent again a quarter second after the first, with no lock running and no melee round within three seconds, which answers (i) for a mob he was not swinging at; (b) once; (c) six presses at an unclaimed target, each left alone. Both times the cursor came 0.12 and 0.17s after a second packet, and no first packet has been seen to move it. A single press, a press in a lock, another party's claim, the cursor only brought back and a refused switch finished are untried |
 | 68 | With the queue in `debug`: (a) cast Addle II, or any spell whose recast runs about 5s, on one mob, then cursor and OK it on the next 2.2 to 2.4s after the first lands; (b) OK one with nothing busy about 2.3s from ready; (c) press a `tier=auto` spell whose recast ends 2 to 2.5s past a lock | (a) `hold Addle II`, `Addle II waits <n>s on its recast` as the lock ends, `release` as the recast does, about 5s after the first finish, then `out spell` and a `start`, with no `not held: Addle II on recast` line, no "Unable to cast spells at this time." and no `Abort: [Addle II] waiting on recast.` (b) the same `hold` and `release`, with no lock. (c) `near enough ready, kept` and the pressed tier cast, where a tier line said `down to` before | The recast grace at 2.5s (2026-12-23). That a recast 2.27 or 2.28s past the lock is waited out and the cast taken, where at two seconds five of five were sent and lost; and what moved with the constant: the tier walk's step-down and the 2.5s after a lock in which a tap of the spell just cast is swallowed while its recast runs |
 | 69 | With the queue in `debug`: (a) cast Silence from a cursor slot and, when it is resisted, raise its cursor again and OK it at the same mob inside the 2.7s after; (b) Cure IV on yourself from a cursor slot, twice running, the second cursor raised after the first lands; (c) cursor and OK the same spell at the same target again while the first is still casting; (d) raise that cursor while the first is casting and press OK only after it lands; (e) with 1000 TP still in hand, pick a weaponskill's cursor slot again inside its lock; (f) tap a `<t>` spell slot again inside its lock; (g) pick a spell again whose recast runs far past its lock | (a) and (b) `cursor <name>` after the `finish spell`, `OK <name> at <id>`, `hold <name>`, no `swallowed <name>, a repeat` line, `release` at the lock's end or as its recast ends, `out spell` and a `start`: two casts for two picks. (c) `hold <name>` and, at the first's finish, `dropped <name>: a repeat of what went`, as before. (d) `cursor <name>` before the `finish spell`, then `OK` and `swallowed <name>, a repeat (lock <n>s)`: one cast. (e) and (f) `swallowed <name>, a repeat (lock <n>s)`, as before. (g) `not held: <name> on recast <n>s, lock <n>s`, `out spell` and the game's refusal, where the pick was swallowed without a word | A spell's or an ability's pick held where its cursor was raised after the cast finished (2026-12-23). That the second pick casts with no third cursor, where ten of ten were swallowed on 2026-12-22; that a retry begun during the cast casts nothing more, however late its OK; and what (d) costs: a cursor raised early and OK'd on seeing a resist |
+| 70 | With the queue in `debug`: (a) mash a melee weaponskill on a mob in a pack until it dies and the game auto-targets one across the room, and keep mashing while you run to it; (b) press it once at a mob the target bar puts 9 yalms off, and once at one 11 off; (c) stand in reach of the largest monster you fight and press it; (d) a bow or gun weaponskill from 15 yalms or more; (e) `//hud wsgate 0` and (b) again, then `//hud wsgate 15`; (f) hold a weaponskill through a lock at a mob that is past 10 yalms by the lock's end; (g) bind a weaponskill with no target and press it at a mob 11 yalms off; (h) `//hud queue off`, then `//hud wsgate` | (a) ONE chat line, `<weaponskill> cancelled - <mob> is <n> yalms away (wsgate 10)`; every tap swallowed in `debug`, as `out of range (<id> is <n> yalms off, wsgate 10)` and, once the mob is inside 10 yalms, as `out of range earlier in this mash (<id> is <n> yalms off now)`; no `out weaponskill` until `swing at <id>`, then the weaponskill on the next tap, and it lands. (b) at 9 it goes, with `weaponskill at <id>, <n> yalms off` under its `out weaponskill`; at 11 the chat line and nothing sent, the distance matching the target bar's. (c) it goes; note the distance in its `weaponskill at` line. (d) it goes, with no chat line. (e) at zero both go; at 15 the one at 11 goes. (f) `dropped <name>: out of range (...)` at the release, and the chat line. (g) as (b) at 11. (h) `weaponskill gate: 10 yalms - idle while the action queue is off` | The weaponskill range gate (2026-12-28; the mash rule, `<t>` and the debug distances 2026-12-30). That the mob table's `distance` is the square of what the target bar prints; that a melee round of yours comes only from within reach, so a cancelled mash is let go at the right moment; that 10 yalms never blocks a weaponskill that would have landed, the largest reading so far being 9 on a size 6.3 mob; that the resources' `range` 2 marks the melee ones; and, from an evening's `weaponskill at` and `too far away:` lines, what distances a weaponskill lands from and fails from, which is what says whether 10 is the right number |
 
 ## The finish backstop, bounded (Kevin, 2026-11-06)
 
@@ -4024,3 +4025,182 @@ resist off the finish packet (messages 85, 284 and 653 to 656) would have covere
 plain slot too, and not the two cures; it was not chosen.
 
 **Unverified in a live client**: both (rows 68 and 69).
+
+## The weaponskill range gate (Kevin, 2026-12-28)
+
+Kevin: "I want to add back the WS gate, but make it much simpler. If the monster isn't
+in a specified range, add a message to the chat and cancel the WS. The point of this is
+to catch the target changing while spamming the button, not that I took two steps back
+from the mob. It should be generous enough to stop the former but not block WS on mobs
+with odd hit boxes".
+
+**What the first gate was.** `lib/actionbar/wsgate`, removed on 2026-10-16 (`ec18e50`):
+a reach test at 4 yalms on the distance the target bar prints, later with a term for the
+mob's size past a pivot of 1.3, and silent. Its five live readings, model size against
+the furthest distance a weaponskill still landed from: 1.0 -> 4, 1.2 -> 4, 1.5 -> 4, 2.5
+-> 5, 6.3 -> 9. And the reason either gate exists: a weaponskill pressed out of reach is
+not refused, it fires and spends its TP - one at a target bar 6 cost 3000 (2026-09-05).
+It was removed for misjudging some monsters' hitboxes.
+
+**What he chose**, asked with those readings:
+- **"Flat, 10 yalms"**, over 6 yalms plus the mob's size. One number, the distance the
+  target bar prints, settable. Every reading passes with room. What it gives up, said in
+  the question: a target that changed to a mob 5 to 10 yalms off still fires and loses
+  the TP, and a giant past size 7 or so needs the number raised.
+- **"Once per target"** for the chat line, over every press and once a second: said on
+  the first cancelled press at that mob, then quiet until another target is refused or a
+  weaponskill goes through.
+- **"On"** as shipped. The first gate shipped off because its refusal was silent.
+- **"wsgate, edit the specs"** for the name, over a new word that would have left dev's
+  specs alone. Four of them pinned the first gate's removal and were changed: the verb
+  must now parse as a tuning verb and be in help (`commands_spec`, `core_spec`), the
+  settings row is back under another label (`core_spec`), and the absent default now
+  says why it is absent (`service_spec`).
+
+**How it is built.** A pure module, `lib/actionbar/wsgate`, built by the action service
+and asked by the queue (`deps.too_far`) where it asks what else stops a weaponskill: at
+the press, at a cursor's OK and at a held press's release, and LAST, so a press under
+its TP or at a target that has just died is never measured. `refuse(record, target)`
+answers the reason for the queue's debug line and says the chat line itself.
+- The distance is the client's mob table's for the id the press was pinned to, its
+  `distance` being a square. The entry point hands the action service `get_mob_by_id`
+  (the player service's, memoized for the frame) for this alone; the spec that pinned
+  the service getting no mob table, which was this branch's, now pins that it gets this
+  one. A death is still the game's message's to say.
+- Only a weaponskill the resources give `range` 2 is measured. Windower's
+  `weapon_skills` lists 241: 200 at 2, and the rest a bow's and a gun's (12, three at
+  4), Mistral Axe, Bora Axe, Gust Slash and Cyclone (10) and pet moves (7, 11). The
+  first gate left out three ranged SKILLS instead, which would have measured those four
+  thrown ones as melee. The author's reading of "generous", his to change.
+- `core.lua`'s `wsgate` is the range in yalms, zero for off, written only when set: it
+  is not seeded, as the queue's locks are not, so a range nobody set follows the shipped
+  one. A file still holding the first gate's `wsgate` TABLE reads as the shipped range.
+- `//hud wsgate [<yalms>]` is a tuning verb beside `delay`, with a stepper on the
+  settings window's `global` panel.
+- What the client cannot say lets the press go: no target id (`<ft>`, or a slot bound
+  with no target and nothing under `<t>`: see 2026-12-30 below), no such mob, no
+  distance, a read that throws.
+- With the queue off there is no gate, as there is no TP or status check.
+
+**Not covered**: a macro's weaponskill and GearSwap's own, which are not the bar's to
+cancel; and a target that changed to a mob inside 10 yalms.
+
+### What his log of 2026-12-28 to 12-30 says of it (on `a8932b4`, before the gate)
+
+Read with `/var/tmp/claude/log-1230/toofar.cs` and `reach.cs` (scratch).
+- **Twelve weaponskills were lost to a target that moved**, of about 1,100: debug lines
+  109, 518, 4377, 19768, 20312, 24652, 25760, 31560, 32055, 33218, 38864 and 41578 of
+  that drop. Eleven followed the game's auto-target after a kill by 0.11 to 2.1s, and one
+  his own engage by 3.4s. The game called the new mob out of range (message 4) in the
+  frame it picked it, ten times of the eleven. Each weaponskill was called too far away
+  (message 78) 0.7 to 1.6s after it left - ten after a start, two with no start seen -
+  and the taps behind it read `no TP` after eleven; the twelfth says nothing either way.
+- **The usual shape**: a weaponskill leaves, its mob dies before it starts (`the target
+  died, no answer to come`, so the bar is free and the TP still in hand), the game picks
+  the next mob, and the tap 0.11 to 0.19s later goes out at that one.
+- **Eleven of twelve left on a tap or a release made after the target moved**, which is
+  where the gate judges. The twelfth (line 20312) was GearSwap's own send: the press went
+  0.33s BEFORE the mob fell, GearSwap put Last Resort in its place, and sent the
+  weaponskill 1.1s on at whatever `<t>` had become. The gate cannot see that one.
+- **The taps run on**: 9 to 17 `no TP` taps in the six seconds after eight of the ten
+  that started. That is what the mash rule below is for.
+- **The log cannot say how far off any of those mobs was.** His first melee round at the
+  new mob came 2.9 to 6.0s after the move (15.7 once), but over the 321 auto-targets a
+  round followed it came as late where the game had NOT called the new mob out of range
+  (a median 4.39s over 169) as where it had (4.52s over 152): the swing timer, and no
+  distance. So the log cannot say whether 10 yalms would have caught any of the twelve.
+  Of 53 weaponskills sent within five seconds of an auto-target the game called out of
+  range, 35 landed, ten were called too far away, four were refused and four drew no
+  answer or lost their target.
+- 34 other weaponskills were refused "You cannot see <target>" (message 219). No TP is
+  lost to those.
+
+### His three answers of 2026-12-30
+
+Asked with the twelve in front of him.
+- **"Until a hit or a pause"** - a mash the gate has cancelled stays cancelled at that
+  mob. Judged on distance alone, taps kept up while the mob comes nearer fire the moment
+  it is inside the range, which for an ordinary mob (reach about 4) is still out of
+  reach: the gate would have put the loss off by a second. So a tap that follows the last
+  refused one by less than half a second (the queue's own gap for a mash) is refused
+  too, until one of his melee rounds is aimed at that mob, the taps stop for half a
+  second, a weaponskill goes through, or the client can no longer say the distance. The
+  round is the action packet's category 1 with him as its actor, which the service hands
+  the gate; it is taken to say the mob is in reach. It is no proof: a round and message 4
+  for one mob came together eleven times in the log above (lines 8920, 25352 and 37675
+  among them). But none of the twelve lost weaponskills followed a round at its new mob,
+  and the weaponskill sent 0.5s after the pair at line 25352 landed. Turned down: "Until
+  a pause" alone, where a mash carried into melee does nothing until he lifts off the
+  button, and "Distance only, as built".
+- **"Measure <t>"** - a weaponskill bound with no target, the binder's default row, is
+  aimed by the game at `<t>` and pinned to nothing, so the gate reads `<t>` for it. One
+  whose own target could not be pinned (`<ft>`, `<p1>`) is still not measured. From the
+  first review, which found the gate never fired for the default binding.
+- **"Yes, log distances"** - `debug` writes `weaponskill at <id>, <n> yalms off` as any
+  weaponskill's packet leaves, whoever sent it, and `too far away: <id>, <n> yalms off`
+  where the game answers one with message 78, a start seen or not. The next log then
+  says what distances a weaponskill lands from and fails from, and the number can be
+  set from that.
+
+From the first review as well: a weaponskill the resources aim at yourself alone
+(Starlight, Moonlight, Dagan, Myrkr: `range` 2, `targets` Self) is never measured; the
+chat line and the debug lines print the distance to two places, as the target bar does;
+and `//hud wsgate` says `- idle while the action queue is off` where it is.
+
+**Open, his to take or leave**, none of it built:
+- **The half second is likely too short for his own tapping** (from the second review).
+  Of 28,007 consecutive taps in that log, 87.8% came inside 0.3s of the one before and
+  4.2% inside 0.5s, but 3.2% came 0.5 to 0.75s after, 1.2% 0.75 to 1s after and 3.6%
+  one to five seconds after. Each of those reads as a pause, and that tap is judged on
+  distance alone: in a run of a dozen taps it is more likely than not that one does.
+  Lines 37795 to 37807 are one such mash, six gaps of 0.54 to 0.64s in four seconds. A
+  longer pause costs little, a melee round ending the hold anyway: one second would
+  leave 3.6% of taps reading as a pause.
+- **Only the taps that reach the gate count** (from the second review). The gate is
+  asked last, so a tap the queue stops first - under its TP, under a status, at a corpse
+  - neither starts a hold nor carries one on. A mash begun under 1000 TP at a mob 14
+  yalms off goes the moment the TP comes, wherever inside the range the mob is by then;
+  and one held back through a stun longer than the pause is judged afresh after it.
+  Closing it means the queue telling the gate of every weaponskill tap, before its own
+  checks.
+- **A mob he is already hitting could be exempt outright** (a melee round at it says it
+  is in reach), which would end the one false refusal left, a monster large enough to be
+  hit from past the range.
+
+**Unverified in a live client**: all of it (row 70).
+
+## The log of 2026-12-28 to 12-30 (on `a8932b4`)
+
+`debug.log` replaced: 47,573 lines, `SHA-1: a8932b4...` on line 1, three loads (lines 3,
+30242 and 47569), 2026-12-28 22:25 to 12-30 14:21, with chat logs to 12-30. `queue.lua
+92237 bytes` on each load, which is what git stores for `a8932b4`. Scratch apps in
+`/var/tmp/claude/log-1230/`.
+
+- **Row 68, the grace at 2.5s: seen once.** A Dread Spikes held through Endark II's lock
+  had 2.12s of recast left at the lock's end (line 26867), waited, went as the recast
+  read ready and started. At two seconds it would have been dropped. No Addle II run.
+- **Row 69, a pick held again: not exercised.** No spell was picked again at the same
+  target after a FINISH. Three picks after an interrupt (Dia III line 5504, Dispel 8306,
+  Silence 37323; cursors raised 1.4 to 2.3s after it) were held to the lock's end and
+  cast, as they always were. Three made during the cast were held and let go at its
+  finish, as the rule keeps.
+- **Row 67, the engaged assist switch: nine tried, seven went through.** `/attack <t>`
+  left 0.06 to 0.59s after the press; the game's `out switch target` followed by 0.02 to
+  0.08s and the server named the mob 0.68 to 0.80s on, seven of seven. **A first packet
+  moved the cursor three times** (0.06, 0.09, 0.15s), the first seen to; four came 0.02
+  to 0.17s after a second or third packet. One mob died first. One cursor never came
+  over four packets in a second (line 45470): a press 0.07s after the give-up set it
+  again and it came in 0.09s, 0.33s after a melee round of his landed on the old mob,
+  the second time a cursor has come just after one. 65 presses met a target nobody of
+  his had claimed and went to the game's /assist: in six of the nine switches 2 to 10
+  such presses came first, over 0.6 to 3.0s, until the claim did.
+- **A weaponskill lock's end**: two of about 60 sends 2.42 to 2.50s after a weaponskill's
+  finish were refused (Souleater at +2.42, Endark II at +2.44).
+- **Row 65, a gear use's lock**: three more locked 2.70s (29 items used up locked 1.00s);
+  nothing was sent inside one.
+- **Row 66, a ring's use waiting for the bar**: no `use waits` line; not exercised.
+- **A too-far answer with no start** (lines 109 and 518): the weaponskill's start never
+  came and the answer was ignored as a finish with no cast running, so the send was
+  waited on for the rest of its two seconds and nothing locked. Left as it is.
+- Volume: 20,741 taps swallowed for no TP, 4,046 as already going, 865 held presses let
+  go as a repeat of what went.

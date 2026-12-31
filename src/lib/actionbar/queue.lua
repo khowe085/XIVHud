@@ -51,7 +51,9 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
      takes. A weaponskill under its TP goes
      nowhere, for want of anything to wait on, and so does one under a status
      GearSwap would abort it on, or aimed at a target the game has just said fell,
-     as does a spell aimed at a monster it has just said fell. A
+     as does a spell aimed at a monster it has just said fell. So does a
+     weaponskill the service's range gate refuses (`deps.too_far`), which
+     tells chat why. A
      cursor slot is judged the same way at OK, when its command is really sent,
      rather than at the press. A held weaponskill or spell whose target has
      died since is dropped rather than sent at the corpse.
@@ -265,8 +267,9 @@ local NUMBERS_AT_OK = 2
 local WEAPONSKILL_TP = 1000
 --[[ The statuses no weaponskill goes under: the ones Selindrile's GearSwap
      aborts one on, his disable_list and check_amnesia's two, under the ids
-     Windower's buffs resource gives those names. Range is deliberately not a
-     test: the client misjudges the reach of some monsters. ]]
+     Windower's buffs resource gives those names. Reach is deliberately not a
+     test: the client misjudges some monsters'. The range gate (`deps.too_far`)
+     asks a far wider distance, for a target that changed. ]]
 local WEAPONSKILL_STOPPERS = {
   [2] = "sleep",
   [7] = "petrification",
@@ -373,7 +376,10 @@ local AUTO_TARGET = 234
      (2026-11-23). UNVERIFIED: that each names the mob the server has you on
      at 0x08, as a death and an auto-target name theirs; no log has printed
      it. ]]
-local FIGHTING_MESSAGES = { [4] = "out of range of", [5] = "unable to see" }
+-- `too_far` is no round's message: it is the one a weaponskill that cannot
+-- land for distance is answered with, in a finish naming no spell, and sits
+-- here because `new` can close over no more of this file's locals.
+local FIGHTING_MESSAGES = { [4] = "out of range of", [5] = "unable to see", too_far = 78 }
 local MELEE_ROUND = 1
 -- The outgoing 0x01A categories that move your target or your stance, as
 -- Windower's packets library names them (fields.lua, enums.action).
@@ -935,6 +941,30 @@ local function new(deps)
     return nil
   end
 
+  --[[ What the weaponskill range gate says of a press, or nil: the service's
+       to judge (lib/actionbar/wsgate), which tells chat too. Asked last of
+       what stops a weaponskill, so one under its TP or aimed at a corpse is
+       never measured. `target` is the id the press was pinned to. ]]
+  local function too_far(record, target)
+    return deps.too_far ~= nil and deps.too_far(record, target) or nil
+  end
+
+  --[[ For debug alone: how far off a weaponskill's target is, as its packet
+       leaves and where the game calls it too far away (Kevin, 2026-12-30).
+       Twelve were lost to a target that changed in his log of 2026-12-28 to
+       12-30, and nothing in it said how far off any of those mobs was. The
+       two lines together say what a weaponskill lands from and fails from,
+       which is what the range gate's number has to be set by. ]]
+  local function note_distance(what, id)
+    if self.mode() ~= "debug" or deps.distance == nil or id == nil or id == 0 then
+      return
+    end
+    local yalms = deps.distance(id)
+    if type(yalms) == "number" then
+      note(("%s %s, %.2f yalms off"):format(what, tostring(id), yalms))
+    end
+  end
+
   local function lock_left()
     return running(lock_until) and lock_until - now() or 0
   end
@@ -1283,7 +1313,7 @@ local function new(deps)
       holdable, target = deps.pin(command, record.target)
     end
     count_tap(record, target)
-    local stop = what_stops(record) or at_the_fallen(record, target)
+    local stop = what_stops(record) or at_the_fallen(record, target) or too_far(record, target)
     if stop ~= nil then
       note("swallowed " .. name .. ", " .. stop)
       return true
@@ -1449,7 +1479,7 @@ local function new(deps)
     local record, command = lower(open.record, open.command, target, "at OK")
     local name = record.action or record.type
     count_tap(record, target)
-    local stop = what_stops(record) or at_the_fallen(record, target)
+    local stop = what_stops(record) or at_the_fallen(record, target) or too_far(record, target)
     if stop ~= nil then
       note("swallowed " .. name .. ", " .. stop)
       return nil
@@ -1578,6 +1608,11 @@ local function new(deps)
         or act.param == 0 and "naming no spell"
         or "naming another spell"
       note("ignored a finish " .. why .. (message ~= nil and ", message " .. message or ""))
+      -- A weaponskill's too-far answer can come with no start seen at all:
+      -- two of twelve in Kevin's log of 2026-12-28 to 12-30.
+      if message == FIGHTING_MESSAGES.too_far then
+        note_distance("too far away:", first_target(act))
+      end
       return
     end
     -- One of the bar's own was accepted: the turn it stood aside for has come.
@@ -1644,6 +1679,9 @@ local function new(deps)
           lock
         )
       )
+      if message == FIGHTING_MESSAGES.too_far then
+        note_distance("too far away:", first_target(act) or acting_target)
+      end
     else
       lock, gear = lock_after(finished or "interrupted", act.param)
       note(("%s, lock %.2fs"):format(finished ~= nil and "finish " .. finished or "interrupted " .. started, lock))
@@ -1798,6 +1836,9 @@ local function new(deps)
       end
     end
     note("out " .. kind .. name .. since_finish())
+    if kind == "weaponskill" then
+      note_distance("weaponskill at", u32(data, TARGET_OFFSET))
+    end
     --[[ Standing aside (Kevin, 2026-11-22). GearSwap casting on its own sends
          a hair ahead of every release, and a mashed weaponskill sat held
          behind one automatic cast after another. It holds its own casts back
@@ -2034,6 +2075,11 @@ local function new(deps)
     end
     if at_a_corpse(held) then
       self.drop("the target died")
+      return nil
+    end
+    local far = too_far(held.record, held.target)
+    if far ~= nil then
+      self.drop(far)
       return nil
     end
     local sent = aimed(held.name, held.record, held.command, held.target)

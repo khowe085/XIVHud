@@ -114,9 +114,9 @@ another job's bindings over it.
 | `mp_cost_color` / `tp_cost_color` | pink / yellow | the cost text colours |
 | `binder_pos` | none | where you last left the binder window; written by the binder, not by hand |
 
-The travel countdown and the action queue are settings shared with the
-[hotbar](hotbar.md): `//hud delay` and `//hud queue`, listed on the
-[home page](../Home.md#action-commands).
+The travel countdown, the weaponskill range gate and the action queue are
+settings shared with the [hotbar](hotbar.md): `//hud delay`, `//hud wsgate`
+and `//hud queue`, listed on the [home page](../Home.md#action-commands).
 
 The keys the bar answers are not the crossbar's settings: they are the
 [keyboard map](../keyboard.md)'s, in `data/keyboard.lua`, one map for every

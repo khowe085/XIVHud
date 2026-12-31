@@ -1,6 +1,7 @@
 local new_core = require("lib/core")
 local new_queue = require("lib/actionbar/queue")
 local new_spell_tier = require("lib/actionbar/spell_tier")
+local new_wsgate = require("lib/actionbar/wsgate")
 local new_gamepad = require("lib/gamepad")
 local new_bar_commands = require("lib/actionbar/commands")
 local fakes = require("tests/support/fakes")
@@ -2925,12 +2926,10 @@ describe("core", function()
     it("lists the verbs in help", function()
       service_core()
       core.on_command({ "help" })
-      for _, verb in ipairs({ "warp", "mr", "sneak", "invisible", "draw", "delay" }) do
+      for _, verb in ipairs({ "warp", "mr", "sneak", "invisible", "draw", "delay", "wsgate" }) do
         assert.is_not_nil(env.said():find("//hud " .. verb, 1, true), verb .. " missing from help")
       end
-      for _, verb in ipairs({ "retry", "wsgate" }) do
-        assert.is_nil(env.said():find("//hud " .. verb, 1, true), verb .. " is gone")
-      end
+      assert.is_nil(env.said():find("//hud retry", 1, true), "retry is gone")
     end)
 
     it("refuses the action verbs while logged out", function()
@@ -3042,6 +3041,116 @@ describe("core", function()
       core.on_command({ "delay", "soon" })
       assert.is_not_nil(env.said():find("delay <seconds>", 1, true))
       assert.are.equal(0, core.config().delay)
+    end)
+
+    describe("the wsgate verb", function()
+      -- A service that carries the range gate over core's own config, as the
+      -- real one does.
+      local function gate_core()
+        service_core()
+        service.wsgate = new_wsgate({
+          config = function()
+            return core.config()
+          end,
+        })
+        login()
+        env.forget()
+      end
+
+      it("reports the range in force, the shipped one until one is set", function()
+        gate_core()
+        core.on_command({ "wsgate" })
+        assert.is_not_nil(env.said():find("weaponskill gate: 10 yalms - zero switches it off", 1, true), env.said())
+      end)
+
+      it("sets the range, and writes it to core.lua", function()
+        gate_core()
+        core.on_command({ "wsgate", "14" })
+        assert.are.equal(14, core.config().wsgate)
+        assert.is_not_nil(env.fs.files["data/Azureblood/core.lua"]:find("wsgate = 14", 1, true))
+        assert.is_not_nil(env.said():find("weaponskill gate: 14 yalms", 1, true), env.said())
+      end)
+
+      it("switches the gate off at zero, and says so when asked again", function()
+        gate_core()
+        core.on_command({ "wsgate", "0" })
+        assert.are.equal(0, core.config().wsgate)
+        assert.is_not_nil(env.said():find("weaponskill gate: off", 1, true), env.said())
+        env.forget()
+        core.on_command({ "wsgate" })
+        assert.is_not_nil(env.said():find("weaponskill gate: off", 1, true), env.said())
+      end)
+
+      it("refuses what is no distance, and writes nothing", function()
+        for _, words in ipairs({ { "far" }, { "-1" }, { "nan" }, { "inf" }, { "12", "yalms" } }) do
+          gate_core()
+          core.on_command({ "wsgate", unpack(words) })
+          assert.is_not_nil(env.said():find("wsgate <yalms>", 1, true), table.concat(words, " "))
+          assert.is_nil(core.config().wsgate, table.concat(words, " "))
+        end
+      end)
+
+      it("is not seeded into core.lua, so a gate nobody set follows the shipped range", function()
+        gate_core()
+        assert.is_nil(core.config().wsgate)
+      end)
+
+      --[[ The queue is what asks the gate, so with the queue off nothing is
+           cancelled whatever the range says, and the reply must not read as
+           if it were (from review, 2026-12-30). ]]
+      describe("with the action queue off", function()
+        local function idle_core()
+          gate_core()
+          service.queue = {
+            mode = function()
+              return "off"
+            end,
+          }
+        end
+
+        it("says the gate is idle when asked for the range", function()
+          idle_core()
+          core.on_command({ "wsgate" })
+          assert.is_not_nil(
+            env.said():find("weaponskill gate: 10 yalms - idle while the action queue is off", 1, true),
+            env.said()
+          )
+        end)
+
+        it("says so when a range is set too", function()
+          idle_core()
+          core.on_command({ "wsgate", "14" })
+          assert.are.equal(14, core.config().wsgate)
+          assert.is_not_nil(
+            env.said():find("weaponskill gate: 14 yalms - idle while the action queue is off", 1, true),
+            env.said()
+          )
+        end)
+
+        it("says nothing of the queue where the gate is switched off itself", function()
+          idle_core()
+          core.on_command({ "wsgate", "0" })
+          assert.is_not_nil(env.said():find("weaponskill gate: off", 1, true), env.said())
+          assert.is_nil(env.said():find("queue", 1, true), env.said())
+        end)
+      end)
+
+      it("says nothing of the queue while the queue is on", function()
+        gate_core()
+        service.queue = {
+          mode = function()
+            return "on"
+          end,
+        }
+        core.on_command({ "wsgate" })
+        assert.is_not_nil(env.said():find("weaponskill gate: 10 yalms - zero switches it off", 1, true), env.said())
+      end)
+
+      it("needs a character, as the delay does", function()
+        service_core()
+        core.on_command({ "wsgate" })
+        assert.is_not_nil(env.said():lower():find("log in"))
+      end)
     end)
 
     describe("the autospelltier verb, gone now each binding says for itself", function()
@@ -3563,7 +3672,6 @@ describe("core", function()
           assert.is_not_nil(live_text(label), label)
         end
         assert.is_nil(live_text("Cast retry"), "the cast retry is gone")
-        assert.is_nil(live_text("Weaponskill gate"), "the weaponskill gate is gone")
         assert.is_not_nil(live_text("5", live_text("Travel delay (seconds)").y))
       end)
 
@@ -3577,6 +3685,40 @@ describe("core", function()
         assert.is_not_nil(env.fs.files["data/Azureblood/core.lua"]:find("delay = 4", 1, true))
         assert.is_not_nil(live_text("travel delay: 4 seconds"), "the answer is on the status line")
         assert.are.equal("", env.said(), "and not in chat")
+      end)
+
+      describe("the weaponskill gate's row", function()
+        local function gate_core()
+          service_core()
+          service.wsgate = new_wsgate({
+            config = function()
+              return core.config()
+            end,
+          })
+          login()
+          core.on_command({ "config" })
+          env.forget()
+        end
+
+        it("shows the range in force", function()
+          gate_core()
+          assert.is_not_nil(live_text("10", live_text("Weaponskill gate (yalms)").y))
+        end)
+
+        it("steps the range through the command's own handler", function()
+          gate_core()
+          assert.is_true(click_control("Weaponskill gate (yalms)", "[+]"))
+          assert.are.equal(11, core.config().wsgate)
+          assert.is_not_nil(live_text("weaponskill gate: 11 yalms"), "the answer is on the status line")
+          assert.are.equal("", env.said(), "and not in chat")
+        end)
+
+        it("is absent where the service carries no gate", function()
+          service_core()
+          login()
+          core.on_command({ "config" })
+          assert.is_nil(live_text("Weaponskill gate (yalms)"))
+        end)
       end)
 
       describe("the queue row", function()

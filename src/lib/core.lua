@@ -110,6 +110,8 @@ local HELP = {
   "  //hud assist [<target>]    /assist whoever it was last given, or with a",
   "                            target, say whom until the addon unloads",
   "  //hud delay [<seconds>]    the countdown before a mount or a warp goes",
+  "  //hud wsgate [<yalms>]     cancel a weaponskill aimed further off than this,",
+  "                            and say so in chat; zero switches it off",
   "  //hud hidecutscene [on|off]",
   "                            hide the HUD during cutscenes",
   "  //hud queue [on|debug|off]",
@@ -1610,6 +1612,37 @@ local function new(deps)
     return "travel delay: " .. tostring(seconds) .. (seconds == 1 and " second" or " seconds")
   end
 
+  --[[ The weaponskill range gate's range (lib/actionbar/wsgate). Written only
+       when set, so a gate nobody has touched follows the shipped range. ]]
+  local function tune_wsgate(words)
+    -- The queue is what asks the gate: with the queue off nothing is
+    -- cancelled, whatever the range says, and the reply says so.
+    local function idle()
+      local queue = deps.actions.queue
+      return queue ~= nil and queue.mode() == "off"
+    end
+    local function said(range, hint)
+      if range == 0 then
+        return "weaponskill gate: off"
+      end
+      local line = "weaponskill gate: " .. tostring(range) .. (range == 1 and " yalm" or " yalms")
+      if idle() then
+        return line .. " - idle while the action queue is off"
+      end
+      return line .. (hint or "")
+    end
+    if words[1] == nil then
+      return said(deps.actions.wsgate.range(), " - zero switches it off")
+    end
+    local yalms = tonumber(words[1])
+    if #words > 1 or yalms == nil or yalms ~= yalms or yalms == math.huge or yalms < 0 then
+      return "wsgate <yalms> - zero or more; zero switches the gate off"
+    end
+    core_config().wsgate = yalms
+    core_handle.save()
+    return said(yalms)
+  end
+
   --[[ `hideCutscene` is read into the resolver at login, so a switch has to
        be pushed there itself: one that waited for the next login would read
        as broken to someone standing in the cutscene they typed it in. ]]
@@ -1727,13 +1760,14 @@ local function new(deps)
 
   local TUNERS = {
     delay = tune_delay,
+    wsgate = tune_wsgate,
     hidecutscene = tune_hidecutscene,
     queue = tune_queue,
     gamepad = tune_gamepad,
     keyboard = tune_keyboard,
   }
   -- The ones that are the action service's own tuning, and need it loaded.
-  local SERVICE_TUNERS = { delay = true, queue = true }
+  local SERVICE_TUNERS = { delay = true, queue = true, wsgate = true }
 
   local function run_tune(action)
     -- The bridge's file and the keyboard map's are no character's, so they
@@ -1793,6 +1827,16 @@ local function new(deps)
           command = { "delay" },
         },
       }
+      if deps.actions.wsgate ~= nil then
+        rows[#rows + 1] = {
+          label = "Weaponskill gate (yalms)",
+          kind = "stepper",
+          value = deps.actions.wsgate.range(),
+          min = 0,
+          step = 1,
+          command = { "wsgate" },
+        }
+      end
       if deps.actions.queue ~= nil then
         rows[#rows + 1] = {
           label = "Action queue",

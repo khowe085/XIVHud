@@ -928,6 +928,9 @@ local action_service = step("building the action service", function()
     time = os.time,
     get_player = read_player,
     get_mob_by_target = read_mob_by_target,
+    -- For the weaponskill range gate's distance (lib/actionbar/wsgate) and
+    -- nothing else: a death is still the game's message's to say.
+    get_mob_by_id = read_mob_by_id,
     --[[ An assist press made while engaged (lib/actionbar/assist): who the
          assisted player is on, read raw - at such a press, and that mob
          again before each cursor packet sent again, never per frame -
